@@ -20,6 +20,7 @@ import {
   Sun,
   X,
 } from "lucide-react";
+import {engineVersion} from "@/lib/engine";
 import { Brand } from "@/components/brand";
 import { useWorkspace } from "./state";
 export const nav = [
@@ -86,7 +87,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <span className="side-engine">
             <Activity size={15} />{" "}
             <span>
-              Decision engine <small>v1.0</small>
+              Decision engine <small>v{engineVersion}</small>
             </span>
           </span>
           <button

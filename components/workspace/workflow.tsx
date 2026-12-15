@@ -68,7 +68,9 @@ const pos = [
   [700, 265],
 ];
 export default function Workflow() {
-  const { trace, aiCall } = useWorkspace(),
+  const {trace}=useWorkspace();
+  const aiCall=trace.find(t=>t.stage==="Request understanding")?.outputs.geminiCall;
+  const
     [selected, setSelected] = useState(0),
     frame = useRef<HTMLDivElement>(null),
     [expanded, setExpanded] = useState(false);
@@ -166,7 +168,7 @@ export default function Workflow() {
             <pre>
               {aiCall
                 ? JSON.stringify(aiCall, null, 2)
-                : "Skipped · no semantic assistance recorded this session."}
+                : "Skipped · no brief interpretation recorded for this execution."}
             </pre>
           ) : selected === 9 ? (
             <pre>

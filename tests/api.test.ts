@@ -99,6 +99,13 @@ describe("HTTP boundaries", () => {
       );
     },
   );
+  it("applies pooled thresholds to the import review",async()=>{
+    const res=await validate(req({format:"json",content:JSON.stringify(evidence),request:{...request,maxCPA:1}}));
+    expect((await res.json()).review.find((r:{id:string})=>r.id==="SYN-101").reason).toContain("CPA");
+  });
+  it("preserves the successful sibling of an invalid scenario",async()=>{
+    const res=await simulate(req({scenarios:[{request,evidence},{request:{...request,budget:-1},evidence}]}));const {scenarios}=await res.json();expect(scenarios[0].result.evaluation.verified).toBe(true);expect(scenarios[1].error.status).toBe(400);
+  });
   it("rejects CSV with an invalid numeric field", async () => {
     const res = await validate(
       req({
@@ -149,7 +156,7 @@ describe("Gemini failure handling", () => {
   it("records typed output and actual token usage", async () => {
     vi.stubEnv("GEMINI_API_KEY", "test-only");
     generate.mockResolvedValue({
-      text: '{"budget":10000,"notes":"Review dates"}',
+      text: '{"budget":"100","notes":"Review dates"}',
       usageMetadata: { promptTokenCount: 24, candidatesTokenCount: 10 },
     });
     const x = await (await understand(req({ text: "100 dollars" }))).json();

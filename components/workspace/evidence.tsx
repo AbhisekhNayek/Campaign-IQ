@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Download, ScanEye, X } from "lucide-react";
-import { Evidence, recordSchema, money } from "@/lib/model";
-import { exclusion, candidates } from "@/lib/engine";
+import { Evidence, money } from "@/lib/model";
+import {browserFingerprint} from "@/lib/fingerprint";
+import { reviewEvidence } from "@/lib/engine";
 import { demoEvidence } from "@/lib/demo";
 import { download, errText, post } from "@/lib/client";
 import { Button } from "@/components/ui/button";
@@ -10,7 +11,7 @@ import { Importer } from "./importer";
 import { AICall, useWorkspace } from "./state";
 import { Heading, Field, ErrorBox } from "./common";
 function Creative() {
-  const { setAiCall } = useWorkspace(),
+  const [call,setCall]=useState<AICall|null>(null),
     [text, setText] = useState(""),
     [file, setFile] = useState<File | null>(null),
     [answer, setAnswer] = useState<string[]>([]),
@@ -19,6 +20,7 @@ function Creative() {
   async function analyze() {
     setError("");
     setAnswer([]);
+    setCall(null);
     setBusy(true);
     try {
       let image;
@@ -36,7 +38,7 @@ function Creative() {
         result: { observations: string[]; limitations: string[] };
         call: AICall;
       }>("ai/analyze-creative", { text, image });
-      setAiCall(x.call);
+      setCall(x.call);
       setAnswer([...x.result.observations, ...x.result.limitations]);
     } catch (e) {
       setError(errText(e));
@@ -67,6 +69,7 @@ function Creative() {
           {busy ? "Analyzing…" : "Analyze with Gemini"}
         </Button>
         <ErrorBox message={error} />
+        {call && <small>{call.model} · {call.duration} ms · {call.inputTokens??"unknown"} input tokens · {call.outputTokens??"unknown"} output tokens</small>}
         {answer.map((s, i) => (
           <p key={i}>{s}</p>
         ))}
@@ -83,31 +86,14 @@ export default function Explorer() {
     dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     let live = true;
-    const canonical = JSON.stringify(
-      [...evidence]
-        .sort((a, b) => (a.id < b.id ? -1 : 1))
-        .map((e) => recordSchema.parse(e)),
-    );
-    crypto.subtle
-      .digest("SHA-256", new TextEncoder().encode(canonical))
-      .then((buf) => {
-        if (live)
-          setFp(
-            Array.from(new Uint8Array(buf))
-              .map((n) => n.toString(16).padStart(2, "0"))
-              .join(""),
-          );
-      })
-      .catch(() => setFp("Unavailable"));
+    setFp("");
+    browserFingerprint(evidence).then(hash=>{if(live)setFp(hash);}).catch(()=>{if(live)setFp("Unavailable");});
     return () => {
       live = false;
     };
   }, [evidence]);
-  const groups = candidates(draft, evidence);
-  const reason = (e: Evidence) =>
-    exclusion(e, draft) ??
-    groups.find((c) => c.rule.channel === e.channel)?.reason ??
-    null;
+  const reasons=new Map(reviewEvidence(draft,evidence).map(row=>[row.id,row.reason]));
+  const reason=(e:Evidence)=>reasons.get(e.id)??null;
   const list = evidence.filter(
     (e) =>
       (e.id + " " + e.source + " " + e.channel + " " + e.kind)

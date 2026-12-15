@@ -10,11 +10,11 @@ import { Checks } from "./result";
 export default function Evaluator() {
   const { history, active } = useWorkspace(),
     [id, setId] = useState(active?.id ?? ""),
-    [fresh, setFresh] = useState<Evaluation | null>(null),
+    [fresh, setFresh] = useState<{id:string,report:Evaluation} | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const r = history.find((x) => x.id === id) ?? history[0],
-    ev = fresh ?? r?.evaluation;
+    ev = fresh && fresh.id===r?.id?fresh.report:r?.evaluation;
   return (
     <>
       <Heading
@@ -53,13 +53,11 @@ export default function Evaluator() {
                 setBusy(true);
                 setError("");
                 try {
-                  setFresh(
-                    await post<Evaluation>("evaluate", {
+                  setFresh({id:r.id,report:await post<Evaluation>("evaluate", {
                       request: r.request,
                       evidence: r.evidence,
                       plan: r.plan,
-                    }),
-                  );
+                    })});
                 } catch (e) {
                   setError(errText(e));
                 } finally {

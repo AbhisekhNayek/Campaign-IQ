@@ -1,12 +1,18 @@
 import { Campaign, Channel, Evidence, Plan, channels } from "./model";
-export const engineVersion = "1.0.0";
+import {thresholdFraction} from "./decimal";
+import { atOrBefore } from "./instant";
+export const engineVersion = "1.1.0";
 export class DomainError extends Error {}
 export function temporalReason(e: Evidence, asOf: string) {
   if (!Number.isFinite(Date.parse(asOf))) return "Set a valid decision cutoff";
   if (!e.availableAt) return "Missing availability timestamp";
   if (e.reportDate > new Date(asOf).toISOString().slice(0, 10))
     return "Reporting period is in the future";
-  if (Date.parse(e.availableAt) > Date.parse(asOf))
+  if(e.context?.type==="Delivery"){
+    if(e.context.periodStart>e.context.periodEnd)return "Delivery period ends before it starts";
+    if(e.context.periodEnd>e.reportDate)return "Delivery period extends beyond the reporting date";
+  }
+  if (!atOrBefore(e.availableAt,asOf))
     return "Source was unavailable at decision time";
   if (e.reportDate > new Date(e.availableAt).toISOString().slice(0, 10))
     return "Availability precedes reporting date";
@@ -62,16 +68,19 @@ export function metrics(rows: Evidence[], objective: Campaign["objective"]) {
   };
 }
 export function candidates(r: Campaign, rows: Evidence[]) {
+  const threshold=r.minROAS===null?null:thresholdFraction(r.minROAS);
   return r.rules.map((rule) => {
     const records = rows
       .filter((e) => e.channel === rule.channel && !exclusion(e, r))
       .sort((a, b) => a.id.localeCompare(b.id, "en"));
     const m = metrics(records, r.objective);
+    const spend=sumField(records,"spend")??0;
+    const revenue=sumField(records,"revenue");
     const reason = !records.length
       ? "Insufficient eligible performance evidence"
       : r.maxCPA !== null && (m.cpa === null || m.cpa > r.maxCPA)
         ? "Observed CPA exceeds limit or is unavailable"
-        : r.minROAS !== null && (m.roas === null || m.roas < r.minROAS)
+        : threshold && (revenue===null || BigInt(revenue)*threshold.denominator<BigInt(spend)*threshold.numerator)
           ? "Observed ROAS below target or unavailable"
           : null;
     return {
@@ -80,9 +89,13 @@ export function candidates(r: Campaign, rows: Evidence[]) {
       metrics: m,
       reason,
       numerator: sumField(records, outcomeKey(r.objective)) ?? 0,
-      denominator: sumField(records, "spend") ?? 0,
+      denominator: spend,
     };
   });
+}
+export function reviewEvidence(request:Campaign,evidence:Evidence[]) {
+ const groups=new Map(candidates(request,evidence).map(c=>[c.rule.channel,c.reason]));
+ return evidence.map(e=>({id:e.id,reason:exclusion(e,request)??groups.get(e.channel)??null}));
 }
 export function allocate(
   r: Campaign,

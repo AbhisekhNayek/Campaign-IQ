@@ -1,4 +1,6 @@
-import { Campaign, Check, Evaluation, Evidence, Plan } from "./model";
+import {thresholdFraction} from "./decimal";
+import {atOrBefore} from "./instant";
+import { Campaign, Check, Evaluation, Evidence, Plan, channels } from "./model";
 
 const same = (a: number | null, b: number | null) =>
   a === null || b === null
@@ -66,13 +68,15 @@ export function evaluate(
       : r.objective === "Clicks"
         ? "clicks"
         : "conversions";
+  const target=r.minROAS===null?null:thresholdFraction(r.minROAS);
   const decision = Date.parse(r.asOf);
   const timely = (e: Evidence) =>
     e.availableAt !== null &&
-    Date.parse(e.availableAt) <= decision &&
+    atOrBefore(e.availableAt,r.asOf) &&
+    (e.context?.type!=="Delivery" || (e.context.periodStart<=e.context.periodEnd && e.context.periodEnd<=e.reportDate)) &&
     e.reportDate <= new Date(decision).toISOString().slice(0, 10) &&
     e.reportDate <= new Date(e.availableAt).toISOString().slice(0, 10);
-  const rates: { rate: number; amount: number; min: number; max: number }[] =
+  const rates: { outcomes: bigint; spend: bigint; order:number; amount: number; min: number; max: number }[] =
     [];
   for (const rule of r.rules) {
     const a = allocated.get(rule.channel),
@@ -129,9 +133,9 @@ export function evaluate(
     };
     const meets =
       (r.maxCPA === null || (m.cpa !== null && m.cpa <= r.maxCPA)) &&
-      (r.minROAS === null || (m.roas !== null && m.roas >= r.minROAS));
+      (target===null || (rev!==null && spend!==null && spend>0 && BigInt(spend)*target.numerator<=BigInt(rev)*target.denominator));
     if (spend && out !== null && meets)
-      rates.push({ rate: out / spend, amount, min: rule.min, max: cap });
+      rates.push({ outcomes:BigInt(out),spend:BigInt(spend),order:channels.indexOf(rule.channel),amount, min: rule.min, max: cap });
     if (!a) continue;
     const cited = a.refs.map((id) => ids.get(id));
     const references = eligible.map((e) => e.id).sort();
@@ -212,7 +216,7 @@ export function evaluate(
   const gain = rates.some(
     (a) =>
       a.amount > a.min &&
-      rates.some((b) => b.amount < b.max && b.rate > a.rate),
+      rates.some(b=>b.amount<b.max && b.outcomes*a.spend>a.outcomes*b.spend),
   );
   check(
     "Allocation efficiency",
@@ -221,6 +225,8 @@ export function evaluate(
     !gain,
     "Checks whether shifting spend between eligible channels could increase the objective.",
   );
+  const wrongTie=rates.some(a=>a.amount>a.min && rates.some(b=>b.order<a.order && b.amount<b.max && b.outcomes*a.spend===a.outcomes*b.spend));
+  check("Deterministic tie break","Earlier equal-rate channels filled first",wrongTie?"Priority mismatch":"Satisfied",!wrongTie,"Checks the declared channel priority within exact rate ties.");
   if (!r.maxCPA && r.minROAS === null)
     checks.push({
       name: "Optional performance thresholds",

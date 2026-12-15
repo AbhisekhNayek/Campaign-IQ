@@ -13,24 +13,24 @@ import {
   RunInput,
   Stage,
   Trace,
-  recordSchema,
+
   requestSchema,
+  datasetSchema,
+  Plan,
+  Evaluation,
   stages,
 } from "./model";
-export const fingerprint = (rows: Evidence[]) =>
-  createHash("sha256")
-    .update(
-      JSON.stringify(
-        [...rows]
-          .sort((a, b) => (a.id < b.id ? -1 : 1))
-          .map((e) => recordSchema.parse(e)),
-      ),
-    )
-    .digest("hex");
+import {canonicalEvidence} from "./fingerprint";
+export const fingerprint=(rows:Evidence[])=>createHash("sha256").update(canonicalEvidence(rows)).digest("hex");
+export function finalizePlan(plan:Plan,evaluation:Evaluation){
+  if(!evaluation.verified) throw new DomainError("Independent verification failed: "+evaluation.checks.filter(c=>c.status==="Failed"||c.status==="Insufficient evidence").map(c=>c.name).join(", "));
+  return plan;
+}
 export async function runCampaign(
-  { request: r, evidence }: RunInput,
+  input: RunInput,
   emit: (e: Trace) => void = () => {},
 ): Promise<Result> {
+  const evidence=datasetSchema.parse(input.evidence);
   const id = randomUUID(),
     created = new Date().toISOString(),
     fp = fingerprint(evidence),
@@ -102,13 +102,13 @@ export async function runCampaign(
   await stage(
     "Marketing request",
     { mode: "Structured configuration" },
-    () => r,
-    () => ({ budget: r.budget, currency: r.currency }),
+    () => input.request,
+    request => ({budget:request.budget,currency:request.currency}),
   );
-  await stage(
+  const r=await stage(
     "Request understanding",
-    { objective: r.objective },
-    () => requestSchema.parse(r),
+    { objective: input.request.objective },
+    () => requestSchema.parse(input.request),
     (validated) => ({ validated: true, channelCount: validated.rules.length }),
   );
   await stage(
@@ -154,7 +154,7 @@ export async function runCampaign(
   await stage(
     "Final campaign plan",
     { verified: evaluation.verified },
-    () => plan,
+    () => finalizePlan(plan,evaluation),
     (x) => ({ allocated: x.allocated, objective: x.objective }),
   );
   return {

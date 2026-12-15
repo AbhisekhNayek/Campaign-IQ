@@ -15,12 +15,9 @@ import {
   Evidence,
   Trace,
   currency,
-  planSchema,
-  requestSchema,
-  stages,
 } from "@/lib/model";
 import { demoEvidence, demoRequest } from "@/lib/demo";
-import { evaluate } from "@/lib/evaluator";
+import {historyEntries,restoreHistory,storedCampaign} from "@/lib/history";
 const prefsSchema = z.object({
   theme: z.enum(["light", "dark", "system"]),
   currency,
@@ -30,32 +27,6 @@ type Prefs = z.infer<typeof prefsSchema>;
 const defaults: Prefs = { theme: "light", currency: "USD", save: true };
 const histKey = "ciq.history.v1",
   prefsKey = "ciq.preferences.v1";
-const stored = z.object({
-  id: z.string(),
-  created: z.string().datetime(),
-  engineVersion: z.literal("1.0.0"),
-  fingerprint: z.string().length(64),
-  request: requestSchema,
-  plan: planSchema,
-  alternative: planSchema.nullable(),
-  trace: z.array(
-    z.object({
-      executionId: z.string(),
-      stage: z.enum(stages),
-      status: z.enum(["Running", "Completed", "Failed", "Skipped"]),
-      started: z.string(),
-      finished: z.string().nullable(),
-      duration: z.number().nullable(),
-      inputs: z.record(z.unknown()),
-      outputs: z.record(z.unknown()),
-      refs: z.array(z.string()),
-      validation: z.string(),
-      error: z.string().nullable(),
-      engineVersion: z.string(),
-      fingerprint: z.string(),
-    }),
-  ),
-});
 type Setter<T> = Dispatch<SetStateAction<T>>;
 export type AICall = {
   model: string;
@@ -80,8 +51,6 @@ type State = {
   trace: Trace[];
   setTrace: Setter<Trace[]>;
   notice: string;
-  aiCall: AICall | null;
-  setAiCall: Setter<AICall | null>;
 };
 const C = createContext<State | null>(null);
 export function Provider({ children }: { children: ReactNode }) {
@@ -92,8 +61,7 @@ export function Provider({ children }: { children: ReactNode }) {
     [evidence, setEvidence] = useState(demoEvidence),
     [draft, setDraft] = useState(demoRequest),
     [trace, setTrace] = useState<Trace[]>([]),
-    [notice, setNotice] = useState(""),
-    [aiCall, setAiCall] = useState<AICall | null>(null);
+    [notice, setNotice] = useState("");
   useEffect(() => {
     try {
       const raw = localStorage.getItem(prefsKey);
@@ -102,24 +70,19 @@ export function Provider({ children }: { children: ReactNode }) {
         setPrefs(p);
         setDraft((r) => ({ ...r, currency: p.currency }));
       }
-      const data = JSON.parse(localStorage.getItem(histKey) || "[]");
-      const records = z
-        .array(stored)
-        .parse(data)
-        .map((v) => ({
-          ...v,
-          evidence: demoEvidence,
-          evaluation: evaluate(v.request, demoEvidence, v.plan),
-        }));
-      setHistory(records);
-      setActive(records[0] ?? null);
-      setTrace(records[0]?.trace ?? []);
-    } catch {
-      setNotice(
-        "Saved workspace data could not be loaded. Your current session is available.",
-      );
+    }catch{setNotice("Saved preferences could not be loaded.");}
+    let live=true;
+    async function hydrate(){
+      try{
+       const {records,skipped}=await restoreHistory(localStorage.getItem(histKey));
+       if(!live)return;
+       setHistory(records);setActive(records[0]??null);setTrace(records[0]?.trace??[]);
+       if(skipped)setNotice(skipped+" saved decision(s) could not be matched to an intact record and evidence snapshot.");
+      }catch{if(live)setNotice("Saved workspace data could not be loaded. Your current session is available.");}
+      finally{if(live)setReady(true);}
     }
-    setReady(true);
+    void hydrate();
+    return ()=>{live=false;};
   }, []);
   useEffect(() => {
     if (!ready) return;
@@ -139,12 +102,10 @@ export function Provider({ children }: { children: ReactNode }) {
     return () => query.removeEventListener("change", apply);
   }, [prefs, ready]);
   function updateDevice(
-    update: (list: z.infer<typeof stored>[]) => z.infer<typeof stored>[],
+    update: (list:unknown[]) => unknown[],
   ) {
     try {
-      const list = z
-        .array(stored)
-        .parse(JSON.parse(localStorage.getItem(histKey) || "[]"));
+      const list=historyEntries(localStorage.getItem(histKey));
       localStorage.setItem(histKey, JSON.stringify(update(list)));
     } catch {
       setNotice(
@@ -168,12 +129,11 @@ export function Provider({ children }: { children: ReactNode }) {
           ? demoEvidence
           : r.evidence,
     };
-    const next = [entry, ...history];
-    setHistory(next);
+    setHistory(previous=>[entry,...previous.filter(x=>x.id!==entry.id)]);
     setActive(entry);
     setTrace(entry.trace);
     if (prefs.save && entry.evidence === demoEvidence)
-      updateDevice((list) => [stored.parse(entry), ...list]);
+      updateDevice((list) => [storedCampaign.parse(entry), ...list]);
   }
   function remove(id?: string) {
     const next = id ? history.filter((r) => r.id !== id) : [];
@@ -182,7 +142,8 @@ export function Provider({ children }: { children: ReactNode }) {
       setActive(next[0] ?? null);
       setTrace(next[0]?.trace ?? []);
     }
-    updateDevice((list) => (id ? list.filter((r) => r.id !== id) : []));
+    if(id){updateDevice(list=>list.filter(r=>!(typeof r==="object"&&r!==null&&"id" in r&&r.id===id)));}
+    else {try{localStorage.removeItem(histKey);}catch{setNotice("Device history could not be cleared.");}}
   }
   return (
     <C.Provider
@@ -202,8 +163,6 @@ export function Provider({ children }: { children: ReactNode }) {
         trace,
         setTrace,
         notice,
-        aiCall,
-        setAiCall,
       }}
     >
       {children}

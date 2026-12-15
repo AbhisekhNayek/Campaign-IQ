@@ -2,7 +2,7 @@ import { z } from "zod";
 import { body, failure } from "@/lib/http";
 import { parseImport } from "@/lib/import";
 import { fingerprint } from "@/lib/pipeline";
-import { exclusion } from "@/lib/engine";
+import { reviewEvidence } from "@/lib/engine";
 import { requestSchema } from "@/lib/model";
 export async function POST(req: Request) {
   try {
@@ -20,10 +20,7 @@ export async function POST(req: Request) {
     return Response.json({
       evidence,
       fingerprint: fingerprint(evidence),
-      review: evidence.map((e) => ({
-        id: e.id,
-        reason: exclusion(e, x.request),
-      })),
+      review: reviewEvidence(x.request,evidence),
     });
   } catch (e) {
     return failure(e);

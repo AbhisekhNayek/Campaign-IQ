@@ -4,7 +4,7 @@ import { useWorkspace } from "./state";
 import { Heading, Field } from "./common";
 import { Button } from "@/components/ui/button";
 export default function Settings() {
-  const { prefs, configure, remove, history } = useWorkspace(),
+  const { prefs, configure, remove } = useWorkspace(),
     [status, setStatus] = useState("Checking…");
   useEffect(() => {
     fetch("/api/health")
@@ -83,7 +83,7 @@ export default function Settings() {
           <Button
             variant="outline"
             size="sm"
-            disabled={!history.length}
+            
             onClick={() => {
               if (confirm("Clear all campaign history on this device?"))
                 remove();

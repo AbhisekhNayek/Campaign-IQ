@@ -22,7 +22,7 @@ export default function Studio() {
       save,
       trace,
       setTrace,
-      setAiCall,
+
     } = useWorkspace(),
     [mode, setMode] = useState("Structured"),
     [text, setText] = useState(""),
@@ -41,7 +41,7 @@ export default function Studio() {
       }>("ai/understand", { text });
       const { notes, ...fields } = x.result;
       setDraft((r) => ({ ...r, ...fields }));
-      setAiCall(x.call);
+
       setInterpretationCall(x.call);
       setNotes(
         notes +
