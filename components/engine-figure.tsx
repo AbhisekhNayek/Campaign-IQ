@@ -1,18 +1,22 @@
 "use client";
 import { useState } from "react";
 import { Crosshair, Layers3 } from "lucide-react";
+import {
+  serializeSvgPoint,
+  type SvgPoint,
+} from "@/lib/engine-figure-geometry";
 const layers = ["Evidence inputs", "Allocation model", "Verification gate"];
 function wire(y: number, level: number, active: boolean) {
-  const point = (u: number, v: number) => [
+  const point = (u: number, v: number): SvgPoint => [
     237 + (u - v) * 119,
     y + (u + v - 1) * 49 - 12 * Math.sin(Math.PI * u) * Math.sin(Math.PI * v),
   ];
   const line = (u: number, v: number, along: boolean) =>
     Array.from({ length: 31 }, (_, i) =>
-      point(along ? i / 30 : u, along ? v : i / 30).join(","),
+      serializeSvgPoint(point(along ? i / 30 : u, along ? v : i / 30)),
     ).join(" ");
   const sides = [point(0, 0), point(1, 0), point(1, 1), point(0, 1)]
-    .map((p) => p.join(","))
+    .map(serializeSvgPoint)
     .join(" ");
   return (
     <g key={level}>
