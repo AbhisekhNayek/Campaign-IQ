@@ -1,0 +1,36 @@
+import { Result } from "./model";
+export async function post<T>(path: string, data: unknown): Promise<T> {
+  const res = await fetch("/api/" + path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.error?.message || "Request failed");
+  return json as T;
+}
+export function download(filename: string, data: unknown, csv = false) {
+  const blob = new Blob([csv ? String(data) : JSON.stringify(data, null, 2)], {
+    type: csv ? "text/csv;charset=utf-8" : "application/json",
+  });
+  const url = URL.createObjectURL(blob),
+    a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+export function exportCSV(result: Result) {
+  download(
+    "campaign-allocation.csv",
+    [
+      "channel,currency,amount_minor,expected_outcome",
+      ...result.plan.allocations.map((a) =>
+        [a.channel, result.request.currency, a.amount, a.expected].join(","),
+      ),
+    ].join("\r\n"),
+    true,
+  );
+}
+export const errText = (e: unknown) =>
+  e instanceof Error ? e.message : "Request failed. Please try again.";
