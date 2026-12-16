@@ -1,6 +1,17 @@
-import {thresholdFraction} from "./decimal";
-import {atOrBefore} from "./instant";
-import { Campaign, Check, Evaluation, Evidence, Plan, channels } from "./model";
+import { thresholdFraction } from "./decimal";
+import { atOrBefore } from "./instant";
+import {
+  Campaign,
+  Check,
+  Evaluation,
+  Evidence,
+  Plan,
+  channels,
+  requestSchema,
+  datasetSchema,
+  planSchema,
+} from "./model";
+import { addFraction, compareFraction, Fraction } from "./optimization";
 
 const same = (a: number | null, b: number | null) =>
   a === null || b === null
@@ -27,6 +38,31 @@ export function evaluate(
       detail,
     });
   }
+  const inputs = requestSchema.safeParse(r);
+  const evidence = datasetSchema.safeParse(data);
+  const submitted = planSchema.safeParse(plan);
+  if (!inputs.success || !evidence.success || !submitted.success) {
+    check(
+      "Input integrity",
+      "Valid request, evidence and plan",
+      "Invalid input",
+      false,
+      "Malformed records, duplicate IDs, and invalid numeric fields cannot be verified.",
+    );
+    return { verified: false, checks };
+  }
+  r = inputs.data;
+  data = evidence.data;
+  plan = submitted.data;
+  const modern = plan.model === "bounded-linear-v2";
+  check(
+    "Decision model",
+    "bounded-linear-v2",
+    plan.model,
+    modern,
+    "Historical plans can be reopened. Run the campaign again to apply current evidence and budget policies.",
+  );
+  const partial = r.outcomeTarget !== undefined || r.allowUnallocated === true;
   const ids = new Map(data.map((e) => [e.id, e]));
   check(
     "Evidence integrity",
@@ -40,8 +76,26 @@ export function evaluate(
     "Budget conservation",
     r.budget,
     total,
-    total === r.budget && total === plan.allocated,
-    "Sum of channel minor units must equal the requested and reported totals.",
+    total === plan.allocated &&
+      total <= r.budget &&
+      (partial || total === r.budget),
+    "Allocated spend must match the channel total and fit the budget. Full-funding requests must spend the entire budget.",
+  );
+  check(
+    "Unallocated budget",
+    r.budget - total,
+    plan.unallocated,
+    plan.unallocated === r.budget - total,
+    "Unallocated budget equals budget less channel spending.",
+  );
+  const utilization = 100 * (total / r.budget);
+  check(
+    "Budget utilization",
+    utilization,
+    plan.budgetUtilization,
+    plan.budgetUtilization !== undefined &&
+      same(plan.budgetUtilization, utilization),
+    "Budget utilization is the percentage of requested minor units assigned.",
   );
   check(
     "Objective",
@@ -61,23 +115,33 @@ export function evaluate(
       ),
     "Only channels in the decision request may receive spend.",
   );
-  let expectedTotal = 0;
+  let expectedTotal: Fraction = { numerator: 0n, denominator: 1n };
+  const margin = r.contributionMarginBps ?? 10000;
+  const extrapolated: string[] = [];
   const objectiveKey =
     r.objective === "Revenue"
       ? "revenue"
       : r.objective === "Clicks"
         ? "clicks"
         : "conversions";
-  const target=r.minROAS===null?null:thresholdFraction(r.minROAS);
+  const target = r.minROAS === null ? null : thresholdFraction(r.minROAS);
   const decision = Date.parse(r.asOf);
   const timely = (e: Evidence) =>
     e.availableAt !== null &&
-    atOrBefore(e.availableAt,r.asOf) &&
-    (e.context?.type!=="Delivery" || (e.context.periodStart<=e.context.periodEnd && e.context.periodEnd<=e.reportDate)) &&
+    atOrBefore(e.availableAt, r.asOf) &&
+    (e.context?.type !== "Delivery" ||
+      (e.context.periodStart <= e.context.periodEnd &&
+        e.context.periodEnd <= e.reportDate)) &&
     e.reportDate <= new Date(decision).toISOString().slice(0, 10) &&
     e.reportDate <= new Date(e.availableAt).toISOString().slice(0, 10);
-  const rates: { outcomes: bigint; spend: bigint; order:number; amount: number; min: number; max: number }[] =
-    [];
+  const rates: {
+    outcomes: bigint;
+    spend: bigint;
+    order: number;
+    amount: number;
+    min: number;
+    max: number;
+  }[] = [];
   for (const rule of r.rules) {
     const a = allocated.get(rule.channel),
       amount = a?.amount ?? 0,
@@ -110,7 +174,7 @@ export function evaluate(
         : null;
     }
     const div = (x: number | null, y: number | null, k = 1) =>
-      x === null || y === null || y === 0 ? null : (x * k) / y;
+      x === null || y === null || y <= 0 ? null : (x / y) * k;
     const spend = totalOf("spend"),
       clicks = totalOf("clicks"),
       impressions = totalOf("impressions"),
@@ -128,15 +192,50 @@ export function evaluate(
       roas: div(rev, spend),
       conversionRate: div(conversions, clicks, 100),
       costPerOutcome: div(spend, out),
-      breakEvenROAS: spend ? 1 : null,
-      breakEvenCPA: div(rev, conversions),
+      breakEvenROAS: spend && margin > 0 ? 10000 / margin : null,
+      breakEvenCPA: div(rev, conversions, margin / 10000),
     };
     const meets =
-      (r.maxCPA === null || (m.cpa !== null && m.cpa <= r.maxCPA)) &&
-      (target===null || (rev!==null && spend!==null && spend>0 && BigInt(spend)*target.numerator<=BigInt(rev)*target.denominator));
+      (r.maxCPA === null ||
+        (spend !== null &&
+          !!conversions &&
+          BigInt(spend) <= BigInt(conversions) * BigInt(r.maxCPA))) &&
+      (target === null ||
+        (rev !== null &&
+          spend !== null &&
+          spend > 0 &&
+          BigInt(spend) * target.numerator <=
+            BigInt(rev) * target.denominator));
+    const supportedCap = Math.min(
+      cap,
+      r.budget,
+      r.extrapolationReason ? r.budget : (spend ?? 0),
+    );
     if (spend && out !== null && meets)
-      rates.push({ outcomes:BigInt(out),spend:BigInt(spend),order:channels.indexOf(rule.channel),amount, min: rule.min, max: cap });
+      rates.push({
+        outcomes: BigInt(out),
+        spend: BigInt(spend),
+        order: channels.indexOf(rule.channel),
+        amount,
+        min: rule.min,
+        max: supportedCap,
+      });
     if (!a) continue;
+    check(
+      rule.channel + " evidence spend",
+      spend,
+      a.evidenceSpend,
+      spend !== null && spend === a.evidenceSpend,
+      "Recomputed the pooled spend backing the channel estimate.",
+    );
+    check(
+      rule.channel + " forecast limits",
+      supportedCap,
+      amount,
+      amount <= supportedCap,
+      "Spend is limited to observed spend unless the request explicitly justifies extrapolation.",
+    );
+    if (spend !== null && amount > spend) extrapolated.push(rule.channel);
     const cited = a.refs.map((id) => ids.get(id));
     const references = eligible.map((e) => e.id).sort();
     check(
@@ -204,19 +303,27 @@ export function evaluate(
         : a.observedRange === null && bounds === null,
       "Range obtained by applying each historical rate to planned spend.",
     );
-    expectedTotal += estimate ?? 0;
+    if (spend && out !== null)
+      expectedTotal = addFraction(expectedTotal, {
+        numerator: BigInt(amount) * BigInt(out),
+        denominator: BigInt(spend),
+      });
   }
+  const estimate =
+    Number(expectedTotal.numerator) / Number(expectedTotal.denominator);
   check(
     "Recommendation consistency",
-    expectedTotal,
+    estimate,
     plan.expected,
-    same(expectedTotal, plan.expected),
+    same(estimate, plan.expected),
     "Sum of independently derived outcomes.",
   );
   const gain = rates.some(
     (a) =>
       a.amount > a.min &&
-      rates.some(b=>b.amount<b.max && b.outcomes*a.spend>a.outcomes*b.spend),
+      rates.some(
+        (b) => b.amount < b.max && b.outcomes * a.spend > a.outcomes * b.spend,
+      ),
   );
   check(
     "Allocation efficiency",
@@ -225,8 +332,78 @@ export function evaluate(
     !gain,
     "Checks whether shifting spend between eligible channels could increase the objective.",
   );
-  const wrongTie=rates.some(a=>a.amount>a.min && rates.some(b=>b.order<a.order && b.amount<b.max && b.outcomes*a.spend===a.outcomes*b.spend));
-  check("Deterministic tie break","Earlier equal-rate channels filled first",wrongTie?"Priority mismatch":"Satisfied",!wrongTie,"Checks the declared channel priority within exact rate ties.");
+  const wrongTie = rates.some(
+    (a) =>
+      a.amount > a.min &&
+      rates.some(
+        (b) =>
+          b.order < a.order &&
+          b.amount < b.max &&
+          b.outcomes * a.spend === a.outcomes * b.spend,
+      ),
+  );
+  check(
+    "Deterministic tie break",
+    "Earlier equal-rate channels filled first",
+    wrongTie ? "Priority mismatch" : "Satisfied",
+    !wrongTie,
+    "Checks the declared channel priority within exact rate ties.",
+  );
+  if (r.outcomeTarget !== undefined) {
+    const required = { numerator: BigInt(r.outcomeTarget), denominator: 1n };
+    const reached = compareFraction(expectedTotal, required) >= 0n;
+    check(
+      "Minimum outcome target",
+      r.outcomeTarget,
+      estimate,
+      reached,
+      "Exact rational outcome must reach the requested target.",
+    );
+    // At an efficient fixed-budget allocation, dropping the cheapest outcome loss
+    // yields the best projected outcome available at one unit less.
+    const canRemove = rates.some(
+      (rate) =>
+        rate.amount > rate.min &&
+        compareFraction(
+          addFraction(expectedTotal, {
+            numerator: -rate.outcomes,
+            denominator: rate.spend,
+          }),
+          required,
+        ) >= 0n,
+    );
+    check(
+      "Minimum cost",
+      "No cheaper feasible allocation",
+      canRemove ? "A minor unit can be removed" : "Satisfied",
+      !gain && !canRemove,
+      "Checks fixed-spend efficiency and tests whether one less minor unit can still meet the exact target.",
+    );
+  } else if (partial) {
+    const underfunded =
+      total < r.budget &&
+      rates.some((rate) => rate.outcomes > 0n && rate.amount < rate.max);
+    const wasted = rates.some(
+      (rate) => rate.outcomes === 0n && rate.amount > rate.min,
+    );
+    check(
+      "Optional spend",
+      "Fund all productive capacity within the budget",
+      "Discretionary spend " +
+        (underfunded || wasted ? "is inconsistent" : "is supported"),
+      !underfunded && !wasted,
+      "Unallocated budget is permitted after positive-rate capacity is exhausted.",
+    );
+  }
+  if (extrapolated.length && r.extrapolationReason) {
+    checks.push({
+      name: "Extrapolation",
+      status: "Warning",
+      expected: "User-supplied justification",
+      actual: extrapolated.join(", "),
+      detail: r.extrapolationReason,
+    });
+  }
   if (!r.maxCPA && r.minROAS === null)
     checks.push({
       name: "Optional performance thresholds",

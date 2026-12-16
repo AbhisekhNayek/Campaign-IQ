@@ -16,6 +16,15 @@ All POST requests require application/json. Send all currency amounts in integer
 
 A run payload wraps this object as request and provides an evidence array as documented in the evidence schema.
 
+| Optional request field | Behavior |
+| --- | --- |
+| `outcomeTarget` | Positive integer target. Activates minimum-cost planning. Use minor currency units for revenue and event counts for clicks or conversions. |
+| `allowUnallocated` | Lets a maximization request spend less than the budget when productive capacity is exhausted. Minimum-cost planning always treats the budget as a ceiling. |
+| `extrapolationReason` | Nonempty explanation, up to 300 characters, authorizing projections above pooled observed spend. Such channels generate a verification warning. |
+| `contributionMarginBps` | Integer from 0 to 10,000. Used for break-even metrics. Defaults to 10,000. |
+
+The `bounded-linear-v2` plan returns `allocated` and `unallocated` in minor units, `budgetUtilization` in percent, `expected` as a projected outcome and `evidenceSpend` for each allocation. The `alternative` field is null for minimum-cost requests. Without an extrapolation reason, each proposed channel allocation is limited to its pooled eligible historical spend.
+
 | Endpoint | Input and output |
 | --- | --- |
 | POST /api/campaigns/run | {request,evidence} → ID, timestamp, engine version, fingerprint, request, full evidence, plan, alternative, evaluation and trace |

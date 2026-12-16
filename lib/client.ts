@@ -24,9 +24,15 @@ export function exportCSV(result: Result) {
   download(
     "campaign-allocation.csv",
     [
-      "channel,currency,amount_minor,expected_outcome",
+      "channel,currency,amount_minor,expected_outcome,observed_spend_minor",
       ...result.plan.allocations.map((a) =>
-        [a.channel, result.request.currency, a.amount, a.expected].join(","),
+        [
+          a.channel,
+          result.request.currency,
+          a.amount,
+          a.expected,
+          a.evidenceSpend ?? "",
+        ].join(","),
       ),
     ].join("\r\n"),
     true,

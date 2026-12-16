@@ -109,8 +109,31 @@ export default function Simulator() {
                       {r.objective === "Revenue"
                         ? money(result.plan.expected, r.currency)
                         : num(result.plan.expected)}{" "}
-                      expected {r.objective.toLowerCase()}
+                      projected {r.objective.toLowerCase()}
                     </p>
+                    <p>
+                      {money(
+                        result.plan.unallocated ??
+                          r.budget - result.plan.allocated,
+                        r.currency,
+                      )}{" "}
+                      unallocated ·{" "}
+                      {num(
+                        result.plan.budgetUtilization ??
+                          (result.plan.allocated / r.budget) * 100,
+                      )}
+                      % utilized
+                    </p>
+                    {result.evaluation.checks.some(
+                      (check) =>
+                        check.name === "Extrapolation" &&
+                        check.status === "Warning",
+                    ) && (
+                      <p className="notice">
+                        This scenario projects above observed spend on at least
+                        one channel.
+                      </p>
+                    )}
                     <p>
                       Cost per outcome ·{" "}
                       {result.plan.expected

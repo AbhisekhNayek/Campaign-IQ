@@ -54,6 +54,10 @@ export const requestSchema = z
     asOf: timestamp,
     rules: z.array(ruleSchema).min(1).max(channels.length),
     maxCPA: amount.positive().nullable(),
+    outcomeTarget: amount.positive().optional(),
+    allowUnallocated: z.boolean().optional(),
+    extrapolationReason: z.string().trim().min(1).max(300).optional(),
+    contributionMarginBps: z.number().int().min(0).max(10000).optional(),
     minROAS: z.number().finite().nonnegative().max(10000).nullable(),
   })
   .strict()
@@ -149,10 +153,11 @@ export const recordSchema = z
     (e) => !e.context || e.context.type === e.kind,
     "Context must match the evidence type",
   );
+export const maxEvidenceRows = 1000;
 export const datasetSchema = z
   .array(recordSchema)
   .min(1)
-  .max(1000)
+  .max(maxEvidenceRows)
   .refine(
     (a) => new Set(a.map((r) => r.id)).size === a.length,
     "Duplicate evidence identifiers",
@@ -166,9 +171,9 @@ export type Evidence = z.infer<typeof recordSchema>;
 export type RunInput = z.infer<typeof runSchema>;
 export const metricsSchema = z
   .object({
-    impressions: z.number().nullable(),
-    clicks: z.number().nullable(),
-    conversions: z.number().nullable(),
+    impressions: z.number().int().nonnegative().nullable(),
+    clicks: z.number().int().nonnegative().nullable(),
+    conversions: z.number().int().nonnegative().nullable(),
     ctr: z.number().nullable(),
     cpc: z.number().nullable(),
     cpm: z.number().nullable(),
@@ -184,6 +189,12 @@ export const allocationSchema = z
   .object({
     channel,
     amount,
+    evidenceSpend: z
+      .number()
+      .int()
+      .positive()
+      .max(100_000_000_000_000)
+      .optional(),
     expected: z.number().nonnegative(),
     observedRange: z
       .tuple([z.number().nonnegative(), z.number().nonnegative()])
@@ -196,9 +207,11 @@ export const planSchema = z
   .object({
     allocations: z.array(allocationSchema).max(5),
     allocated: amount,
+    unallocated: amount.optional(),
+    budgetUtilization: z.number().min(0).max(100).optional(),
     expected: z.number().nonnegative(),
     objective: z.enum(objectives),
-    model: z.literal("bounded-linear-v1"),
+    model: z.enum(["bounded-linear-v1", "bounded-linear-v2"]),
   })
   .strict();
 export type Plan = z.infer<typeof planSchema>;

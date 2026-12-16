@@ -158,6 +158,7 @@ describe("descriptive uncertainty", () => {
   it("withholds the range with a single observation", () => {
     const cfg = {
       ...r,
+      budget: source.spend!,
       rules: [{ channel: "Paid search" as const, min: 0, max: null }],
     };
     expect(allocate(cfg, [source]).allocations[0].observedRange).toBeNull();

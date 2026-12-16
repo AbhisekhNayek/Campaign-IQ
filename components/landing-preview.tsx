@@ -72,7 +72,7 @@ export default function LandingPreview() {
                 {[
                   ["Requested budget", money(demoRequest.budget, "USD", 0)],
                   ["Allocated budget", money(plan.allocated, "USD", 0)],
-                  ["Expected conversions", num(plan.expected, 0)],
+                  ["Projected conversions", num(plan.expected, 0)],
                 ].map(([s, v]) => (
                   <div key={s}>
                     <small>{s}</small>

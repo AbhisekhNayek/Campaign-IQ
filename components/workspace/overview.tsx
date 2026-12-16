@@ -83,11 +83,21 @@ export default function Overview() {
         </div>
         <div className="stats five">
           <Stat label="Total campaigns" value={history.length} />
-          <Stat label="Requested budget" value={money(requested, unit, 0)} />
-          <Stat label="Allocated budget" value={money(allocated, unit, 0)} />
+          <Stat
+            label="Requested budget"
+            value={money(requested, unit, requested % 100 === 0 ? 0 : 2)}
+          />
+          <Stat
+            label="Allocated budget"
+            value={money(allocated, unit, allocated % 100 === 0 ? 0 : 2)}
+          />
           <Stat
             label="Remaining budget"
-            value={money(requested - allocated, unit, 0)}
+            value={money(
+              requested - allocated,
+              unit,
+              (requested - allocated) % 100 === 0 ? 0 : 2,
+            )}
           />
           <Stat
             label="Evaluated campaigns"

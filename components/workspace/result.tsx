@@ -45,8 +45,9 @@ export function Allocation({ r }: { r: Result }) {
           <tr>
             <th>Channel</th>
             <th>Allocation</th>
-            <th>Share</th>
-            <th>Expected {r.request.objective.toLowerCase()}</th>
+            <th>Budget share</th>
+            <th>Observed spend</th>
+            <th>Projected {r.request.objective.toLowerCase()}</th>
             <th>Observed-rate range</th>
             <th>Source references</th>
           </tr>
@@ -57,6 +58,11 @@ export function Allocation({ r }: { r: Result }) {
               <td>{a.channel}</td>
               <td>{money(a.amount, r.request.currency)}</td>
               <td>{num((a.amount / r.request.budget) * 100)}%</td>
+              <td>
+                {a.evidenceSpend === undefined
+                  ? "Unavailable"
+                  : money(a.evidenceSpend, r.request.currency)}
+              </td>
               <td>
                 {r.request.objective === "Revenue"
                   ? money(a.expected, r.request.currency)
@@ -119,14 +125,30 @@ export function Results({ r }: { r: Result }) {
             <div className="stats">
               <Stat
                 label="Allocated budget"
-                value={money(r.plan.allocated, c, 0)}
+                value={money(r.plan.allocated, c)}
               />
               <Stat
-                label={"Expected " + r.request.objective.toLowerCase()}
+                label={"Projected " + r.request.objective.toLowerCase()}
                 value={
                   r.request.objective === "Revenue"
                     ? money(r.plan.expected, c)
                     : num(r.plan.expected)
+                }
+              />
+              <Stat
+                label="Unallocated budget"
+                value={money(
+                  r.plan.unallocated ?? r.request.budget - r.plan.allocated,
+                  c,
+                )}
+              />
+              <Stat
+                label="Budget utilization"
+                value={
+                  num(
+                    r.plan.budgetUtilization ??
+                      (r.plan.allocated / r.request.budget) * 100,
+                  ) + "%"
                 }
               />
               <Stat
@@ -142,6 +164,25 @@ export function Results({ r }: { r: Result }) {
                 ? "Dataset includes synthetic observations."
                 : ""}
             </p>
+            {r.request.outcomeTarget !== undefined && (
+              <p className="muted">
+                Minimum-cost target ·{" "}
+                {r.request.objective === "Revenue"
+                  ? money(r.request.outcomeTarget, c)
+                  : num(r.request.outcomeTarget)}{" "}
+                {r.request.objective.toLowerCase()}
+              </p>
+            )}
+            {r.evaluation.checks
+              .filter(
+                (check) =>
+                  check.status === "Warning" && check.name === "Extrapolation",
+              )
+              .map((check) => (
+                <p className="notice" key={check.name}>
+                  Extrapolation · {check.actual}. {check.detail}
+                </p>
+              ))}
             <Allocation r={r} />
             {r.alternative && (
               <p className="muted">

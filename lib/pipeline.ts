@@ -13,24 +13,34 @@ import {
   RunInput,
   Stage,
   Trace,
-
   requestSchema,
   datasetSchema,
   Plan,
   Evaluation,
   stages,
 } from "./model";
-import {canonicalEvidence} from "./fingerprint";
-export const fingerprint=(rows:Evidence[])=>createHash("sha256").update(canonicalEvidence(rows)).digest("hex");
-export function finalizePlan(plan:Plan,evaluation:Evaluation){
-  if(!evaluation.verified) throw new DomainError("Independent verification failed: "+evaluation.checks.filter(c=>c.status==="Failed"||c.status==="Insufficient evidence").map(c=>c.name).join(", "));
+import { canonicalEvidence } from "./fingerprint";
+export const fingerprint = (rows: Evidence[]) =>
+  createHash("sha256").update(canonicalEvidence(rows)).digest("hex");
+export function finalizePlan(plan: Plan, evaluation: Evaluation) {
+  if (!evaluation.verified)
+    throw new DomainError(
+      "Independent verification failed: " +
+        evaluation.checks
+          .filter(
+            (c) =>
+              c.status === "Failed" || c.status === "Insufficient evidence",
+          )
+          .map((c) => c.name)
+          .join(", "),
+    );
   return plan;
 }
 export async function runCampaign(
   input: RunInput,
   emit: (e: Trace) => void = () => {},
 ): Promise<Result> {
-  const evidence=datasetSchema.parse(input.evidence);
+  const evidence = datasetSchema.parse(input.evidence);
   const id = randomUUID(),
     created = new Date().toISOString(),
     fp = fingerprint(evidence),
@@ -103,9 +113,9 @@ export async function runCampaign(
     "Marketing request",
     { mode: "Structured configuration" },
     () => input.request,
-    request => ({budget:request.budget,currency:request.currency}),
+    (request) => ({ budget: request.budget, currency: request.currency }),
   );
-  const r=await stage(
+  const r = await stage(
     "Request understanding",
     { objective: input.request.objective },
     () => requestSchema.parse(input.request),
@@ -141,8 +151,12 @@ export async function runCampaign(
   const alternative = await stage(
     "Campaign decision",
     { model: plan.model },
-    () => allocate(r, timely, true),
-    (x) => ({ allocated: plan.allocated, alternativeExpected: x.expected }),
+    () => (r.outcomeTarget === undefined ? allocate(r, timely, true) : null),
+    (x) => ({
+      allocated: plan.allocated,
+      unallocated: plan.unallocated,
+      alternativeExpected: x?.expected ?? null,
+    }),
     plan.allocations.flatMap((a) => a.refs),
   );
   const evaluation = await stage(
@@ -154,7 +168,7 @@ export async function runCampaign(
   await stage(
     "Final campaign plan",
     { verified: evaluation.verified },
-    () => finalizePlan(plan,evaluation),
+    () => finalizePlan(plan, evaluation),
     (x) => ({ allocated: x.allocated, objective: x.objective }),
   );
   return {

@@ -8,13 +8,11 @@ export const demoRequest: Campaign = {
   start: "2026-07-01",
   end: "2026-09-30",
   asOf: "2026-06-30T23:59:59Z",
-  rules: channels
-    .slice(0, 4)
-    .map((channel, i) => ({
-      channel,
-      min: [0, 0, 0, 600000][i],
-      max: [5400000, 3600000, 3600000, 1200000][i],
-    })),
+  rules: channels.slice(0, 4).map((channel, i) => ({
+    channel,
+    min: [0, 0, 0, 500000][i],
+    max: [5400000, 3600000, 3600000, 1200000][i],
+  })),
   maxCPA: null,
   minROAS: null,
 };

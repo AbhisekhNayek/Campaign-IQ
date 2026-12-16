@@ -14,7 +14,7 @@ export function CampaignForm({
     onChange({ ...r, ...v });
   }
   const minor = (s: string) => Math.round(Number(s) * 100);
-  function unit(s: string | null | number) {
+  function unit(s: string | null | number | undefined) {
     return typeof s === "number" ? s / 100 : "";
   }
   return (
@@ -34,7 +34,10 @@ export function CampaignForm({
           <select
             value={r.objective}
             onChange={(e) =>
-              patch({ objective: e.target.value as Campaign["objective"] })
+              patch({
+                objective: e.target.value as Campaign["objective"],
+                outcomeTarget: undefined,
+              })
             }
           >
             {objectives.map((o) => (
@@ -109,6 +112,78 @@ export function CampaignForm({
           </>
         )}
       </div>
+      <div className="form-grid">
+        <Field
+          label={
+            r.objective === "Revenue"
+              ? "Minimum revenue target (" + r.currency + ")"
+              : "Minimum " + r.objective.toLowerCase() + " target"
+          }
+        >
+          <input
+            type="number"
+            min={r.objective === "Revenue" ? ".01" : "1"}
+            step={r.objective === "Revenue" ? ".01" : "1"}
+            placeholder="Optional"
+            value={
+              r.objective === "Revenue"
+                ? unit(r.outcomeTarget)
+                : (r.outcomeTarget ?? "")
+            }
+            onChange={(e) =>
+              patch({
+                outcomeTarget: e.target.value
+                  ? r.objective === "Revenue"
+                    ? minor(e.target.value)
+                    : Number(e.target.value)
+                  : undefined,
+              })
+            }
+          />
+        </Field>
+        <Field label="Contribution margin (%)">
+          <input
+            type="number"
+            min="0"
+            max="100"
+            step=".01"
+            placeholder="100 · gross revenue"
+            value={unit(r.contributionMarginBps)}
+            onChange={(e) =>
+              patch({
+                contributionMarginBps: e.target.value
+                  ? minor(e.target.value)
+                  : undefined,
+              })
+            }
+          />
+        </Field>
+      </div>
+      <p className="muted">
+        A minimum outcome target activates minimum-cost allocation. Revenue
+        targets use {r.currency}.
+      </p>
+      {r.outcomeTarget === undefined && (
+        <label className="inline-label">
+          <input
+            type="checkbox"
+            checked={r.allowUnallocated ?? false}
+            onChange={(e) => patch({ allowUnallocated: e.target.checked })}
+          />
+          Allow unallocated budget
+        </label>
+      )}
+      <Field label="Justification for spending above historical support">
+        <textarea
+          rows={2}
+          maxLength={300}
+          placeholder="Optional · leave blank to cap each channel at its observed spend"
+          value={r.extrapolationReason ?? ""}
+          onChange={(e) =>
+            patch({ extrapolationReason: e.target.value || undefined })
+          }
+        />
+      </Field>
       <fieldset>
         <legend>Channel spending limits · {r.currency}</legend>
         <div className="limit-head">
