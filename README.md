@@ -15,6 +15,8 @@ Open http://localhost:3000. Launch the workspace, open Campaign Studio and run t
 
 To enable Gemini in PowerShell, run `Copy-Item .env.example .env.local`, set `GEMINI_API_KEY` in the new file and restart Next.js. `GEMINI_MODEL` selects an SDK-compatible text/image model. The key stays on the server. Leave it empty for fully deterministic structured execution. An interpreted brief is an editable draft. Review retained defaults and inferred fields before running it.
 
+Set `CAMPAIGNIQ_GITHUB_URL` to the repository’s HTTPS GitHub URL before building to show it in the public navigation and footer.
+
 ## Workspace
 
 | Page | Function |
@@ -27,6 +29,8 @@ To enable Gemini in PowerShell, run `Copy-Item .env.example .env.local`, set `GE
 | Agent Workflow | Inspect the eight-stage pipeline, assistance branch and monitoring events |
 | Independent Evaluator | Recompute checks and export expected and actual values |
 | Settings | Theme, default currency, integration configuration status and local history preferences |
+
+Press `Ctrl+K` or `⌘K` to search workspace pages and actions. In the desktop workspace, `Ctrl+Shift+B` or `⌘⇧B` toggles the sidebar.
 
 Export full plans, allocations, verification reports and traces from the result view. Print uses a compact campaign summary. Exported plans may contain all selected source data.
 

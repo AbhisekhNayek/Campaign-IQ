@@ -1,11 +1,21 @@
 "use client";
 import { useState } from "react";
 import { Crosshair, Layers3 } from "lucide-react";
-import {
-  serializeSvgPoint,
-  type SvgPoint,
-} from "@/lib/engine-figure-geometry";
-const layers = ["Evidence inputs", "Allocation model", "Verification gate"];
+import { serializeSvgPoint, type SvgPoint } from "@/lib/engine-figure-geometry";
+const layers = [
+  {
+    label: "Evidence inputs",
+    detail: "Sources available at the decision cutoff.",
+  },
+  {
+    label: "Allocation model",
+    detail: "Integer allocations within channel limits.",
+  },
+  {
+    label: "Verification gate",
+    detail: "Independent checks before plan release.",
+  },
+];
 function wire(y: number, level: number, active: boolean) {
   const point = (u: number, v: number): SvgPoint => [
     237 + (u - v) * 119,
@@ -22,14 +32,14 @@ function wire(y: number, level: number, active: boolean) {
     <g key={level}>
       <polygon
         points={sides}
-        fill={active ? "#222322" : "#191a19"}
-        stroke="#999b97"
+        fill={active ? "#222222" : "#191919"}
+        stroke="#999999"
         strokeWidth="1.15"
       />
       {Array.from({ length: 23 }, (_, i) => (
         <g
           key={i}
-          stroke={active ? "#b9bbb6" : "#797b78"}
+          stroke={active ? "#bbbbbb" : "#797979"}
           strokeWidth={i % 5 === 0 ? ".95" : ".56"}
           fill="none"
         >
@@ -52,7 +62,7 @@ export default function EngineFigure() {
     <figure className="engine-figure">
       <div className="figure-head">
         <span>
-          <i className="status-light" /> ENGINE VISUALIZATION
+          <i className="status-light" /> DECISION ARCHITECTURE
         </span>
         <Crosshair size={15} />
       </div>
@@ -94,16 +104,18 @@ export default function EngineFigure() {
         </g>
       </svg>
       <figcaption>
-        <span>
-          <Layers3 size={14} /> {layers[selected]}
+        <span className="engine-caption" aria-live="polite">
+          <Layers3 size={14} />
+          {layers[selected].label}
+          <small>{layers[selected].detail}</small>
         </span>
         <div aria-label="Diagram layers">
           {layers.map((s, i) => (
             <button
               type="button"
-              key={s}
+              key={s.label}
               onClick={() => setSelected(i)}
-              aria-label={s}
+              aria-label={s.label}
               aria-pressed={selected === i}
             >
               0{i + 1}

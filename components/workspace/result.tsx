@@ -1,14 +1,15 @@
 "use client";
+import { useToast } from "./toasts";
 import { useState } from "react";
 import { CircleCheck, Download, Printer } from "lucide-react";
 import { Evaluation, Result, money, num } from "@/lib/model";
 import { download, exportCSV } from "@/lib/client";
 import { exclusion } from "@/lib/engine";
 import { Button } from "@/components/ui/button";
-import { Stat } from "./common";
+import { DataTable, Stat } from "./common";
 export function Checks({ evaluation }: { evaluation: Evaluation }) {
   return (
-    <div className="table-wrap">
+    <DataTable label="Independent evaluation checks">
       <table>
         <thead>
           <tr>
@@ -33,12 +34,12 @@ export function Checks({ evaluation }: { evaluation: Evaluation }) {
           ))}
         </tbody>
       </table>
-    </div>
+    </DataTable>
   );
 }
 export function Allocation({ r }: { r: Result }) {
   return (
-    <div className="table-wrap">
+    <DataTable label="Budget allocation table">
       <table>
         <thead>
           <tr>
@@ -77,7 +78,7 @@ export function Allocation({ r }: { r: Result }) {
           ))}
         </tbody>
       </table>
-    </div>
+    </DataTable>
   );
 }
 const tabs = [
@@ -90,10 +91,11 @@ const tabs = [
   "Execution Trace",
 ];
 export function Results({ r }: { r: Result }) {
+  const notify = useToast();
   const [tab, setTab] = useState("Summary"),
     c = r.request.currency;
   return (
-    <section className="panel results">
+    <section id="campaign-result" className="panel results">
       <div className="panel-head">
         <div>
           <span className="micro">CAMPAIGN DECISION</span>
@@ -154,7 +156,7 @@ export function Results({ r }: { r: Result }) {
         ) : tab === "Budget Allocation" ? (
           <Allocation r={r} />
         ) : tab === "Performance Metrics" ? (
-          <div className="table-wrap">
+          <DataTable label="Campaign performance metrics">
             <table>
               <thead>
                 <tr>
@@ -201,9 +203,9 @@ export function Results({ r }: { r: Result }) {
                 )}
               </tbody>
             </table>
-          </div>
+          </DataTable>
         ) : tab === "Supporting Evidence" ? (
-          <div className="table-wrap">
+          <DataTable label="Supporting evidence by source">
             <table>
               <thead>
                 <tr>
@@ -229,7 +231,7 @@ export function Results({ r }: { r: Result }) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </DataTable>
         ) : tab === "Constraints" ? (
           <>
             <div className="sample-list">
@@ -256,7 +258,10 @@ export function Results({ r }: { r: Result }) {
             {r.trace.map((t) => (
               <details key={t.stage}>
                 <summary>
-                  {t.stage} · {t.status} <small>{t.duration} ms</small>
+                  {t.stage} · {t.status}{" "}
+                  <small>
+                    {t.duration === null ? "In progress" : t.duration + " ms"}
+                  </small>
                 </summary>
                 <pre>{JSON.stringify(t, null, 2)}</pre>
               </details>
@@ -273,7 +278,14 @@ export function Results({ r }: { r: Result }) {
           <Download size={13} />
           Plan JSON
         </Button>
-        <Button variant="outline" size="sm" onClick={() => exportCSV(r)}>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            exportCSV(r);
+            notify("Allocation CSV download started");
+          }}
+        >
           Allocation CSV
         </Button>
         <Button

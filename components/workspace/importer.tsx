@@ -6,9 +6,11 @@ import { Evidence } from "@/lib/model";
 import { errText, post } from "@/lib/client";
 import { useWorkspace } from "./state";
 import { Button } from "@/components/ui/button";
+import { useToast } from "./toasts";
 import { ErrorBox } from "./common";
 export function Importer() {
   const { draft, evidence, setEvidence } = useWorkspace(),
+    notify = useToast(),
     input = useRef<HTMLInputElement>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -26,6 +28,7 @@ export function Importer() {
         request: draft,
       });
       setEvidence(x.evidence);
+      notify(x.evidence.length + " evidence records imported");
     } catch (e) {
       setError(errText(e));
     } finally {

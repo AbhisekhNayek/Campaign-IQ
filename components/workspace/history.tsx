@@ -1,15 +1,18 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
+import { ArrowUpRight, Copy, Download, Trash2 } from "lucide-react";
+import { ActionMenu } from "./action-menu";
+import { useToast } from "./toasts";
 import { download } from "@/lib/client";
 import { money } from "@/lib/model";
-import { Empty, Heading } from "./common";
+import { DataTable, Empty, Heading } from "./common";
 import { useWorkspace } from "./state";
 import { demoEvidence } from "@/lib/demo";
 export default function History() {
   const { history, open, remove, setDraft, setEvidence } = useWorkspace(),
     router = useRouter(),
+    notify = useToast(),
     [q, setQ] = useState(""),
     [filter, setFilter] = useState("All decisions"),
     [order, setOrder] = useState("Newest first");
@@ -73,7 +76,7 @@ export default function History() {
             }
           />
         ) : (
-          <div className="table-wrap">
+          <DataTable label="Campaign history table">
             <table>
               <thead>
                 <tr>
@@ -101,43 +104,61 @@ export default function History() {
                         : "Session only"}
                     </td>
                     <td>
-                      <div className="actions">
-                        {["Open", "Duplicate", "Export", "Delete"].map((s) => (
-                          <Button
-                            key={s}
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                              if (s === "Open") {
-                                open(r);
-                                router.push("/workspace/studio");
-                              }
-                              if (s === "Duplicate") {
-                                setDraft({
-                                  ...r.request,
-                                  name: r.request.name.slice(0, 93) + " (copy)",
-                                });
-                                setEvidence(r.evidence);
-                                router.push("/workspace/studio");
-                              }
-                              if (s === "Export") download("campaign.json", r);
-                              if (
-                                s === "Delete" &&
-                                confirm("Delete this campaign from history?")
-                              )
-                                remove(r.id);
-                            }}
-                          >
-                            {s}
-                          </Button>
-                        ))}
-                      </div>
+                      <ActionMenu label={"Actions for " + r.request.name}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            open(r);
+                            router.push("/workspace/studio");
+                          }}
+                        >
+                          <ArrowUpRight size={15} />
+                          Open
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDraft({
+                              ...r.request,
+                              name: r.request.name.slice(0, 93) + " (copy)",
+                            });
+                            setEvidence(r.evidence);
+                            notify("Campaign copied to a draft");
+                            router.push("/workspace/studio");
+                          }}
+                        >
+                          <Copy size={15} />
+                          Duplicate
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            download("campaign.json", r);
+                            notify("Campaign export started");
+                          }}
+                        >
+                          <Download size={15} />
+                          Export
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (confirm("Delete this campaign from history?")) {
+                              remove(r.id);
+                              notify("Campaign deleted");
+                            }
+                          }}
+                        >
+                          <Trash2 size={15} />
+                          Delete
+                        </button>
+                      </ActionMenu>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
+          </DataTable>
         )}
       </section>
       <p className="muted">

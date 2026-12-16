@@ -1,6 +1,6 @@
 import { ReactNode } from "react";
 import Link from "next/link";
-import { ArrowRight, FolderOpen } from "lucide-react";
+import { ArrowRight, FolderOpen, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 export function Heading({
   title,
@@ -14,9 +14,6 @@ export function Heading({
   return (
     <div className="page-heading">
       <div>
-        <span className="eyebrow">
-          <i /> CAMPAIGN WORKSPACE
-        </span>
         <h1>{title}</h1>
         <p>{desc}</p>
       </div>
@@ -35,7 +32,9 @@ export function Empty({
 }) {
   return (
     <div className="empty">
-      <FolderOpen size={25} />
+      <div className="empty-icon">
+        <FolderOpen size={20} />
+      </div>
       <h3>{title}</h3>
       <p>{desc}</p>
       {cta && (
@@ -64,10 +63,27 @@ export function Stat({
 }
 export function ErrorBox({ message }: { message: string }) {
   return message ? (
-    <div className="notice" role="alert">
-      {message}
+    <div className="notice error-box" role="alert">
+      <TriangleAlert size={17} aria-hidden="true" />
+      <div>
+        <strong>Action needed</strong>
+        <p>{message}</p>
+      </div>
     </div>
   ) : null;
+}
+export function DataTable({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="table-wrap" role="region" aria-label={label} tabIndex={0}>
+      {children}
+    </div>
+  );
 }
 export function Field({
   label,

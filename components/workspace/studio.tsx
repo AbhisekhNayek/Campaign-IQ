@@ -12,18 +12,12 @@ import { AICall, useWorkspace } from "./state";
 import { Heading, ErrorBox, Field } from "./common";
 import { CampaignForm } from "./form";
 import { Importer } from "./importer";
+import { useToast } from "./toasts";
 import { Results } from "./result";
 export default function Studio() {
-  const {
-      draft,
-      setDraft,
-      evidence,
-      active,
-      save,
-      trace,
-      setTrace,
-
-    } = useWorkspace(),
+  const { draft, setDraft, evidence, active, save, trace, setTrace } =
+      useWorkspace(),
+    notify = useToast(),
     [mode, setMode] = useState("Structured"),
     [text, setText] = useState(""),
     [notes, setNotes] = useState(""),
@@ -48,6 +42,7 @@ export default function Studio() {
           " Review all fields, including retained configuration defaults.",
       );
       setMode("Structured");
+      notify("Brief interpreted. Review the campaign fields.");
     } catch (e) {
       setError(errText(e));
     } finally {
@@ -118,6 +113,11 @@ export default function Studio() {
               );
             }
             save(completed);
+            notify(
+              completed.evaluation.verified
+                ? "Campaign plan verified"
+                : "Campaign plan requires review",
+            );
             setShow(true);
             complete = true;
           }
@@ -195,10 +195,19 @@ export default function Studio() {
               <>
                 {notes && <p className="notice">{notes}</p>}
                 <CampaignForm value={draft} onChange={setDraft} />
-                <Button className="run-btn" disabled={!!busy}>
-                  <Play size={15} />
-                  {busy === "run" ? "Running engine…" : "Run campaign"}
-                </Button>
+                <div className="actions run-btn">
+                  <Button disabled={!!busy}>
+                    <Play size={15} />
+                    {busy === "run" ? "Running engine…" : "Run campaign"}
+                  </Button>
+                  {show && active && (
+                    <Button variant="outline" asChild>
+                      <a href="#campaign-result">
+                        View campaign plan <ArrowRight size={15} />
+                      </a>
+                    </Button>
+                  )}
+                </div>
               </>
             )}
             <ErrorBox message={error} />

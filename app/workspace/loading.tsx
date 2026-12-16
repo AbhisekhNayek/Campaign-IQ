@@ -1,3 +1,2 @@
-export default function Loading() {
-  return <div className="skeleton" aria-label="Loading page" />;
-}
+import { WorkspaceSkeleton } from "@/components/workspace/skeleton";
+export default WorkspaceSkeleton;

@@ -7,7 +7,7 @@ import {
   PanelLeft,
   ChevronRight,
   ArrowUpRight,
-  Check,
+  AlertCircle,
   CircleCheck,
   Layers3,
 } from "lucide-react";
@@ -29,11 +29,6 @@ export default function LandingPreview() {
   return (
     <div className="preview-window">
       <div className="window-top">
-        <div className="window-dots">
-          <i />
-          <i />
-          <i />
-        </div>
         <span className="window-title">
           <PanelLeft size={13} /> Workspace <ChevronRight size={12} />{" "}
           <b>Campaign Studio</b>
@@ -95,7 +90,7 @@ export default function LandingPreview() {
                         <b
                           style={{
                             width: (a.amount / plan.allocated) * 100 + "%",
-                            background: ["#222", "#555", "#888", "#aaa"][i],
+                            background: "var(--chart-" + i + ")",
                           }}
                         />
                       </i>
@@ -121,7 +116,11 @@ export default function LandingPreview() {
             <div className="sample-list">
               {audit.checks.slice(0, 4).map((c) => (
                 <div key={c.name}>
-                  <Check size={16} />
+                  {c.status === "Passed" ? (
+                    <CircleCheck size={16} />
+                  ) : (
+                    <AlertCircle size={16} />
+                  )}
                   <b>{c.name}</b>
                   <span>{c.status}</span>
                 </div>

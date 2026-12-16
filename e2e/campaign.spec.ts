@@ -27,10 +27,16 @@ test("public preview, campaign run, verification, exports and device history", a
   await page
     .getByRole("link", { name: "Campaign History", exact: true })
     .click();
+  await expect(
+    page.getByRole("heading", { name: "Campaign History" }),
+  ).toBeVisible();
   await page.reload();
   await expect(
     page.getByRole("cell", { name: /^Browser allocation test/ }),
   ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Actions for Browser allocation test" })
+    .click();
   await page.getByRole("button", { name: "Duplicate", exact: true }).click();
   await expect(page.getByLabel("Campaign name")).toHaveValue(
     "Browser allocation test (copy)",

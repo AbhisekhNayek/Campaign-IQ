@@ -2,16 +2,16 @@
 import { useEffect, useRef, useState } from "react";
 import { Download, ScanEye, X } from "lucide-react";
 import { Evidence, money } from "@/lib/model";
-import {browserFingerprint} from "@/lib/fingerprint";
+import { browserFingerprint } from "@/lib/fingerprint";
 import { reviewEvidence } from "@/lib/engine";
 import { demoEvidence } from "@/lib/demo";
 import { download, errText, post } from "@/lib/client";
 import { Button } from "@/components/ui/button";
 import { Importer } from "./importer";
 import { AICall, useWorkspace } from "./state";
-import { Heading, Field, ErrorBox } from "./common";
+import { Heading, Field, ErrorBox, DataTable } from "./common";
 function Creative() {
-  const [call,setCall]=useState<AICall|null>(null),
+  const [call, setCall] = useState<AICall | null>(null),
     [text, setText] = useState(""),
     [file, setFile] = useState<File | null>(null),
     [answer, setAnswer] = useState<string[]>([]),
@@ -69,7 +69,12 @@ function Creative() {
           {busy ? "Analyzing…" : "Analyze with Gemini"}
         </Button>
         <ErrorBox message={error} />
-        {call && <small>{call.model} · {call.duration} ms · {call.inputTokens??"unknown"} input tokens · {call.outputTokens??"unknown"} output tokens</small>}
+        {call && (
+          <small>
+            {call.model} · {call.duration} ms · {call.inputTokens ?? "unknown"}{" "}
+            input tokens · {call.outputTokens ?? "unknown"} output tokens
+          </small>
+        )}
         {answer.map((s, i) => (
           <p key={i}>{s}</p>
         ))}
@@ -87,13 +92,21 @@ export default function Explorer() {
   useEffect(() => {
     let live = true;
     setFp("");
-    browserFingerprint(evidence).then(hash=>{if(live)setFp(hash);}).catch(()=>{if(live)setFp("Unavailable");});
+    browserFingerprint(evidence)
+      .then((hash) => {
+        if (live) setFp(hash);
+      })
+      .catch(() => {
+        if (live) setFp("Unavailable");
+      });
     return () => {
       live = false;
     };
   }, [evidence]);
-  const reasons=new Map(reviewEvidence(draft,evidence).map(row=>[row.id,row.reason]));
-  const reason=(e:Evidence)=>reasons.get(e.id)??null;
+  const reasons = new Map(
+    reviewEvidence(draft, evidence).map((row) => [row.id, row.reason]),
+  );
+  const reason = (e: Evidence) => reasons.get(e.id) ?? null;
   const list = evidence.filter(
     (e) =>
       (e.id + " " + e.source + " " + e.channel + " " + e.kind)
@@ -161,48 +174,50 @@ export default function Explorer() {
           />
         </label>
       </div>
-      <section className="panel table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Source</th>
-              <th>Type</th>
-              <th>Report date</th>
-              <th>Available at</th>
-              <th>Eligibility</th>
-              <th>Details</th>
-            </tr>
-          </thead>
-          <tbody>
-            {list.map((e) => (
-              <tr key={e.id}>
-                <td>
-                  {e.source}
-                  <small>
-                    {e.id} · {e.channel}
-                  </small>
-                </td>
-                <td>{e.kind}</td>
-                <td>{e.reportDate}</td>
-                <td>{e.availableAt ?? "Missing"}</td>
-                <td>{reason(e) ?? "Eligible"}</td>
-                <td>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={"Inspect " + e.id}
-                    onClick={() => {
-                      setSelected(e);
-                      dialog.current?.showModal();
-                    }}
-                  >
-                    <ScanEye size={16} />
-                  </Button>
-                </td>
+      <section className="panel">
+        <DataTable label="Evidence records">
+          <table>
+            <thead>
+              <tr>
+                <th>Source</th>
+                <th>Type</th>
+                <th>Report date</th>
+                <th>Available at</th>
+                <th>Eligibility</th>
+                <th>Details</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {list.map((e) => (
+                <tr key={e.id}>
+                  <td>
+                    {e.source}
+                    <small>
+                      {e.id} · {e.channel}
+                    </small>
+                  </td>
+                  <td>{e.kind}</td>
+                  <td>{e.reportDate}</td>
+                  <td>{e.availableAt ?? "Missing"}</td>
+                  <td>{reason(e) ?? "Eligible"}</td>
+                  <td>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={"Inspect " + e.id}
+                      onClick={() => {
+                        setSelected(e);
+                        dialog.current?.showModal();
+                      }}
+                    >
+                      <ScanEye size={16} />
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </DataTable>
         {!list.length && (
           <p className="panel-pad muted">
             No records match the current filters.

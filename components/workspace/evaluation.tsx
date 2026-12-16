@@ -4,17 +4,21 @@ import { Download, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Evaluation } from "@/lib/model";
 import { download, errText, post } from "@/lib/client";
+import { useToast } from "./toasts";
 import { useWorkspace } from "./state";
 import { Empty, ErrorBox, Heading, Stat } from "./common";
 import { Checks } from "./result";
 export default function Evaluator() {
+  const notify = useToast();
   const { history, active } = useWorkspace(),
     [id, setId] = useState(active?.id ?? ""),
-    [fresh, setFresh] = useState<{id:string,report:Evaluation} | null>(null),
+    [fresh, setFresh] = useState<{ id: string; report: Evaluation } | null>(
+      null,
+    ),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const r = history.find((x) => x.id === id) ?? history[0],
-    ev = fresh && fresh.id===r?.id?fresh.report:r?.evaluation;
+    ev = fresh && fresh.id === r?.id ? fresh.report : r?.evaluation;
   return (
     <>
       <Heading
@@ -53,11 +57,15 @@ export default function Evaluator() {
                 setBusy(true);
                 setError("");
                 try {
-                  setFresh({id:r.id,report:await post<Evaluation>("evaluate", {
+                  setFresh({
+                    id: r.id,
+                    report: await post<Evaluation>("evaluate", {
                       request: r.request,
                       evidence: r.evidence,
                       plan: r.plan,
-                    })});
+                    }),
+                  });
+                  notify("Independent evaluation completed");
                 } catch (e) {
                   setError(errText(e));
                 } finally {

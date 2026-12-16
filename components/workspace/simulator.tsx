@@ -4,6 +4,7 @@ import { Play, Plus } from "lucide-react";
 import { Result, Campaign, money, num } from "@/lib/model";
 import { errText, post } from "@/lib/client";
 import { Button } from "@/components/ui/button";
+import { useToast } from "./toasts";
 import { useWorkspace } from "./state";
 import { Heading, ErrorBox } from "./common";
 import { CampaignForm } from "./form";
@@ -16,6 +17,7 @@ export default function Simulator() {
     ]),
     [out, setOut] = useState<Outcome[]>([]),
     [busy, setBusy] = useState(false),
+    notify = useToast(),
     [error, setError] = useState("");
   async function run() {
     setBusy(true);
@@ -26,6 +28,10 @@ export default function Simulator() {
         scenarios: cases.map((request) => ({ request, evidence })),
       });
       setOut(x.scenarios);
+      const completed = x.scenarios.filter((item) => item.result).length;
+      notify(
+        completed + " of " + x.scenarios.length + " scenarios produced a plan",
+      );
     } catch (e) {
       setError(errText(e));
     } finally {

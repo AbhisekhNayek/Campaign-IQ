@@ -68,10 +68,10 @@ const pos = [
   [700, 265],
 ];
 export default function Workflow() {
-  const {trace}=useWorkspace();
-  const aiCall=trace.find(t=>t.stage==="Request understanding")?.outputs.geminiCall;
-  const
-    [selected, setSelected] = useState(0),
+  const { trace } = useWorkspace();
+  const aiCall = trace.find((t) => t.stage === "Request understanding")?.outputs
+    .geminiCall;
+  const [selected, setSelected] = useState(0),
     frame = useRef<HTMLDivElement>(null),
     [expanded, setExpanded] = useState(false);
   const nodes: Node[] = names.map((title, i) => ({
@@ -127,6 +127,19 @@ export default function Workflow() {
             <Maximize2 size={14} />
             {expanded ? "Exit fullscreen" : "Fullscreen"}
           </Button>
+        </div>
+        <div className="flow-stage-index" aria-label="Execution stages">
+          {nodes.map((node, index) => (
+            <button
+              key={node.id}
+              type="button"
+              aria-pressed={selected === index}
+              onClick={() => setSelected(index)}
+            >
+              <span>{names[index]}</span>
+              <small>{String(node.data.status)}</small>
+            </button>
+          ))}
         </div>
         <div className="flow-canvas">
           <ReactFlow
