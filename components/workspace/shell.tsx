@@ -5,6 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   Activity,
   ChartNoAxesCombined,
+  CalendarClock,
+  FlaskConical,
   ChevronRight,
   Database,
   GitBranch,
@@ -63,6 +65,18 @@ const nav = [
     label: "Independent Evaluator",
     slug: "evaluator",
     icon: ShieldCheck,
+    group: "Assurance",
+  },
+  {
+    label: "Temporal Time Machine",
+    slug: "time-machine",
+    icon: CalendarClock,
+    group: "Assurance",
+  },
+  {
+    label: "Decision Integrity Lab",
+    slug: "integrity-lab",
+    icon: FlaskConical,
     group: "Assurance",
   },
   { label: "Settings", slug: "settings", icon: Settings2, group: "Workspace" },

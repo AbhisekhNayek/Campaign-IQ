@@ -20,6 +20,8 @@ import {
   stages,
 } from "./model";
 import { canonicalEvidence } from "./fingerprint";
+import { decisionFingerprint } from "./decision-fingerprint";
+import type { DecisionFingerprint } from "./reproducibility";
 export const fingerprint = (rows: Evidence[]) =>
   createHash("sha256").update(canonicalEvidence(rows)).digest("hex");
 export function finalizePlan(plan: Plan, evaluation: Evaluation) {
@@ -39,7 +41,7 @@ export function finalizePlan(plan: Plan, evaluation: Evaluation) {
 export async function runCampaign(
   input: RunInput,
   emit: (e: Trace) => void = () => {},
-): Promise<Result> {
+): Promise<Result & { reproducibility: DecisionFingerprint }> {
   const evidence = datasetSchema.parse(input.evidence);
   const id = randomUUID(),
     created = new Date().toISOString(),
@@ -182,5 +184,12 @@ export async function runCampaign(
     evaluation,
     trace,
     alternative,
+    reproducibility: decisionFingerprint(
+      r,
+      fp,
+      engineVersion,
+      plan,
+      alternative,
+    ),
   };
 }

@@ -21,5 +21,9 @@ flowchart LR
 - `lib/ai.ts` sends language and creative requests to Gemini. Interpretation produces a Zod-validated field patch that users review before execution. Image analysis accepts bounded PNG/JPEG input. Qualitative answers never enter the allocation calculation. The SDK timeout and abort signal bound waiting time. Successful calls expose model, duration and reported token counts. No pricing is configured and no AI cost is estimated.
 - `components/workspace/state.tsx` owns the single-user session and device preferences. Only built-in dataset decisions can enter versioned history. Imported datasets and associated plans are session-only.
 
+The simulator compares only compatible outcome units, with each scenario running the deterministic pipeline. Temporal Time Machine keeps request constraints fixed while changing only the evidence cutoff. The Decision Integrity Lab applies educational edits to cloned requests, evidence and plans, then calls the same evaluator endpoint without saving those copies.
+
+The reproducibility record hashes normalized request fields, the evidence fingerprint, engine version, optimization settings and deterministic primary and alternative plans. Timestamps of execution, trace state and Gemini commentary stay outside the output hash. Decision replay computes fresh values and verifies the saved plan payload against its output hash. These digests support comparison of content and do not authenticate its author. Legacy results without a reproducibility record can create a baseline by rerunning in Campaign Studio.
+
 The landing preview computes the bundled example locally using the same pure engine and independent evaluator. Workspace counts reflect actual completed executions. Request IDs, durations and creation timestamps vary by execution. Allocation output is deterministic for a fixed normalized request, dataset and engine version.
 

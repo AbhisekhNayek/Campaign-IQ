@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 import { Download, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Evaluation } from "@/lib/model";
@@ -24,6 +25,11 @@ export default function Evaluator() {
       <Heading
         title="Independent Evaluator"
         desc="Inspect independent checks for evidence, temporal eligibility, metrics and allocation."
+        action={
+          <Button variant="outline" asChild>
+            <Link href="/workspace/integrity-lab">Open Integrity Lab</Link>
+          </Button>
+        }
       />
       {!r || !ev ? (
         <section className="panel">

@@ -8,6 +8,7 @@ import { useToast } from "./toasts";
 import { useWorkspace } from "./state";
 import { Heading, ErrorBox } from "./common";
 import { CampaignForm } from "./form";
+import { PlanComparison } from "./comparison";
 type Outcome = { result?: Result; error?: { message: string } };
 export default function Simulator() {
   const { draft, evidence } = useWorkspace(),
@@ -16,6 +17,7 @@ export default function Simulator() {
       { ...draft, budget: Math.max(1, Math.round(draft.budget * 0.8)) },
     ]),
     [out, setOut] = useState<Outcome[]>([]),
+    [baseline, setBaseline] = useState(0),
     [busy, setBusy] = useState(false),
     notify = useToast(),
     [error, setError] = useState("");
@@ -25,7 +27,8 @@ export default function Simulator() {
     setOut([]);
     try {
       const x = await post<{ scenarios: Outcome[] }>("campaigns/simulate", {
-        scenarios: cases.map((request) => ({ request, evidence })),
+        scenarios: cases,
+        evidence,
       });
       setOut(x.scenarios);
       const completed = x.scenarios.filter((item) => item.result).length;
@@ -38,6 +41,13 @@ export default function Simulator() {
       setBusy(false);
     }
   }
+  const completed = out.flatMap((item, index) =>
+    item.result ? [{ index, result: item.result }] : [],
+  );
+  const base =
+    completed.find((item) => item.index === baseline) ?? completed[0];
+  const label = (index: number) =>
+    "Scenario " + String.fromCharCode(65 + index);
   return (
     <>
       <Heading
@@ -171,6 +181,40 @@ export default function Simulator() {
           );
         })}
       </div>
+      {base && (
+        <div className="stack">
+          <div className="toolbar">
+            <label>
+              Comparison baseline{" "}
+              <select
+                value={base.index}
+                onChange={(event) => setBaseline(Number(event.target.value))}
+              >
+                {completed.map((item) => (
+                  <option key={item.index} value={item.index}>
+                    {label(item.index)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {completed
+            .filter((item) => item !== base)
+            .map((item) => (
+              <PlanComparison
+                key={item.index}
+                from={base.result}
+                to={item.result}
+                label={label(item.index) + " vs " + label(base.index)}
+              />
+            ))}
+          {completed.length === 1 && (
+            <p className="muted">
+              A second feasible plan is needed to calculate changes.
+            </p>
+          )}
+        </div>
+      )}
     </>
   );
 }

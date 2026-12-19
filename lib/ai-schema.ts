@@ -24,26 +24,61 @@ export const interpretation = z
     notes: z.string().max(600),
   })
   .strict();
-export const creativeInput = z
+export const creativeMaxBytes = 700_000;
+const creativeImage = z
   .object({
-    text: z.string().trim().max(4000),
-    image: z
-      .object({
-        mime: z.enum(["image/png", "image/jpeg"]),
-        data: z
-          .string()
-          .min(12)
-          .max(1400000)
-          .regex(/^[A-Za-z0-9+/]+={0,2}$/),
-      })
-      .strict()
-      .optional(),
-  })
-  .strict()
-  .refine((x) => !!x.text || !!x.image, "Supply text or an image");
-export const creativeOutput = z
-  .object({
-    observations: z.array(z.string().max(500)).max(6),
-    limitations: z.array(z.string().max(500)).max(6),
+    mime: z.enum(["image/png", "image/jpeg"]),
+    data: z
+      .string()
+      .min(12)
+      .max(Math.ceil(creativeMaxBytes / 3) * 4)
+      .regex(/^[A-Za-z0-9+/]+={0,2}$/),
   })
   .strict();
+
+export const creativeInput = z
+  .object({
+    text: z.string().trim().max(4000).default(""),
+    audience: z.string().trim().max(600).optional(),
+    brandReference: z.string().trim().max(1500).optional(),
+    image: creativeImage.optional(),
+    variantB: creativeImage.optional(),
+  })
+  .strict()
+  .refine((x) => !!x.text || !!x.image, "Supply a creative brief or image")
+  .refine(
+    (x) => !x.variantB || !!x.image,
+    "Upload Variant A before comparing Variant B",
+  );
+
+export const creativeDimensions = [
+  ["visualMessaging", "Visual messaging"],
+  ["readability", "Readability"],
+  ["callToAction", "Call-to-action clarity"],
+  ["audienceRelevance", "Audience relevance"],
+  ["brandConsistency", "Brand consistency"],
+  ["comparison", "Qualitative A/B differences"],
+] as const;
+const qualitative = z
+  .string()
+  .trim()
+  .min(1)
+  .max(500)
+  .refine(
+    (value) =>
+      !/[\p{N}%]|\b(?:roi|roas|ctr|cpa|cpc|cpm|lift|uplift|conversion rates?|confidence intervals?|statistical(?:ly)? significan\w*|return on investment|predict\w*|will convert|will outperform|will increase|will drive|guaranteed)\b/iu.test(
+        value,
+      ),
+    "Use qualitative observations without numerical or performance claims",
+  );
+export const creativeOutput = z
+  .object({
+    visualMessaging: qualitative,
+    readability: qualitative,
+    callToAction: qualitative,
+    audienceRelevance: qualitative.nullable(),
+    brandConsistency: qualitative.nullable(),
+    comparison: qualitative.nullable(),
+  })
+  .strict();
+export type CreativeReview = z.infer<typeof creativeOutput>;

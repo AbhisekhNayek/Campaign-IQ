@@ -5,83 +5,12 @@ import { Evidence, money } from "@/lib/model";
 import { browserFingerprint } from "@/lib/fingerprint";
 import { reviewEvidence } from "@/lib/engine";
 import { demoEvidence } from "@/lib/demo";
-import { download, errText, post } from "@/lib/client";
+import { download } from "@/lib/client";
 import { Button } from "@/components/ui/button";
 import { Importer } from "./importer";
-import { AICall, useWorkspace } from "./state";
-import { Heading, Field, ErrorBox, DataTable } from "./common";
-function Creative() {
-  const [call, setCall] = useState<AICall | null>(null),
-    [text, setText] = useState(""),
-    [file, setFile] = useState<File | null>(null),
-    [answer, setAnswer] = useState<string[]>([]),
-    [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
-  async function analyze() {
-    setError("");
-    setAnswer([]);
-    setCall(null);
-    setBusy(true);
-    try {
-      let image;
-      if (file) {
-        if (file.size > 1000000) throw new Error("Choose an image under 1 MB");
-        const data = await new Promise<string>((resolve, reject) => {
-          const f = new FileReader();
-          f.onload = () => resolve(String(f.result).split(",")[1]);
-          f.onerror = () => reject(new Error("Image could not be read"));
-          f.readAsDataURL(file);
-        });
-        image = { mime: file.type, data };
-      }
-      const x = await post<{
-        result: { observations: string[]; limitations: string[] };
-        call: AICall;
-      }>("ai/analyze-creative", { text, image });
-      setCall(x.call);
-      setAnswer([...x.result.observations, ...x.result.limitations]);
-    } catch (e) {
-      setError(errText(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <details className="panel panel-pad">
-      <summary>Creative and A/B analysis</summary>
-      <div className="stack">
-        <Field label="Creative brief or experiment observations">
-          <textarea
-            rows={3}
-            maxLength={4000}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-          />
-        </Field>
-        <Field label="Optional image · PNG or JPEG, up to 1 MB">
-          <input
-            type="file"
-            accept="image/png,image/jpeg"
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-          />
-        </Field>
-        <Button disabled={busy || (!text && !file)} onClick={analyze}>
-          {busy ? "Analyzing…" : "Analyze with Gemini"}
-        </Button>
-        <ErrorBox message={error} />
-        {call && (
-          <small>
-            {call.model} · {call.duration} ms · {call.inputTokens ?? "unknown"}{" "}
-            input tokens · {call.outputTokens ?? "unknown"} output tokens
-          </small>
-        )}
-        {answer.map((s, i) => (
-          <p key={i}>{s}</p>
-        ))}
-      </div>
-    </details>
-  );
-}
+import { useWorkspace } from "./state";
+import { Creative } from "./creative";
+import { Heading, DataTable } from "./common";
 export default function Explorer() {
   const { evidence, draft, setDraft } = useWorkspace(),
     [q, setQ] = useState(""),
@@ -119,6 +48,11 @@ export default function Explorer() {
       <Heading
         title="Evidence Explorer"
         desc="Inspect sources, verify provenance and review eligibility at the decision cutoff."
+        action={
+          <Button asChild variant="outline">
+            <a href="#creative-intelligence">Open Creative Intelligence</a>
+          </Button>
+        }
       />
       <section className="panel">
         <div className="panel-head">

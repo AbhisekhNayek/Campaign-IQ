@@ -32,8 +32,18 @@ The `bounded-linear-v2` plan returns `allocated` and `unallocated` in minor unit
 | POST /api/evaluate | {request,evidence,plan} → {verified,checks}, with status, expected, actual and detail for each check |
 | POST /api/evidence/validate | {format:"csv" or "json",content,request} → validated evidence, fingerprint and per-record source eligibility review |
 | POST /api/ai/understand | {text} → validated partial campaign fields, review notes and call metadata |
-| POST /api/ai/analyze-creative | {text,image?} → observations, limitations and call metadata. Image contains mime and base64 data; supported MIME types are image/png and image/jpeg |
+| POST /api/ai/analyze-creative | {text,image?} → structured qualitative review and call metadata. Image contains mime and base64 data; supported MIME types are image/png and image/jpeg |
 | GET /api/health | Service status, engineVersion and geminiConfigured boolean |
+
+## Scenario, timeline and replay requests
+
+The simulation endpoint also accepts `{scenarios:[requestA,requestB,...],evidence}` to send a shared snapshot once. It returns a result or a validation or feasibility error for each scenario.
+
+`POST /api/campaigns/timeline` takes `{request,evidence,cutoffs:[earlier,later]}` with ordered ISO timestamps. Each cutoff has its own allocation and evaluation or feasibility error, plus evidence decisions with exclusion reasons. `newlyAvailable` lists records that pass the later temporal gate after failing the earlier one. A newly available record can still be excluded by audience, channel, currency, kind, or performance rules.
+
+`POST /api/campaigns/replay` takes `{request,evidence,baseline,originalOutput:{plan,alternative}}`. The baseline is the `reproducibility` object from a campaign result. Replay compares the version, evidence snapshot, normalized inputs, optimization configuration, deterministic output and combined digest. It also checks the supplied original output against its saved digest. Replay runs the real allocation and evaluator and returns component-level matches without saving a campaign.
+
+The creative endpoint accepts `{text?,audience?,brandReference?,image?,variantB?}`. Image objects contain the MIME type and canonical base64 data. Variant B requires Variant A. Each upload is limited to 700,000 bytes and eight megapixels. The server decodes still PNG or JPEG input and sends a re-encoded image to Gemini without source metadata. Output is strict JSON covering messaging, readability, CTA, audience relevance, brand consistency and qualitative A/B differences. Audience, brand and A/B observations require the corresponding context. Numeric performance claims are rejected, and creative observations never enter the evidence ledger. [Sharp input options](https://sharp.pixelplumbing.com/api-constructor/)
 
 ## Stream and failures
 

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { DecisionFingerprint } from "./reproducibility";
 
 export const channels = [
   "Paid search",
@@ -260,6 +261,7 @@ export type Result = {
   evaluation: Evaluation;
   trace: Trace[];
   alternative: Plan | null;
+  reproducibility?: DecisionFingerprint;
 };
 export const money = (minor: number, unit: string = "USD", digits = 2) =>
   new Intl.NumberFormat("en-US", {

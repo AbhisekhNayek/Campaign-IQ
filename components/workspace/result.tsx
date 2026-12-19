@@ -1,5 +1,6 @@
 "use client";
 import { useToast } from "./toasts";
+import { DecisionFingerprint } from "./decision-fingerprint";
 import { useState } from "react";
 import { CircleCheck, Download, Printer } from "lucide-react";
 import { Evaluation, Result, money, num } from "@/lib/model";
@@ -95,6 +96,7 @@ const tabs = [
   "Constraints",
   "Evaluation",
   "Execution Trace",
+  "Decision Fingerprint",
 ];
 export function Results({ r }: { r: Result }) {
   const notify = useToast();
@@ -292,6 +294,8 @@ export function Results({ r }: { r: Result }) {
               &nbsp; Minimum ROAS · {r.request.minROAS ?? "Unset"}
             </p>
           </>
+        ) : tab === "Decision Fingerprint" ? (
+          <DecisionFingerprint key={r.id} result={r} />
         ) : tab === "Evaluation" ? (
           <Checks evaluation={r.evaluation} />
         ) : (

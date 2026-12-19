@@ -4,6 +4,7 @@ import { engineVersion } from "./engine";
 import { evaluate } from "./evaluator";
 import { demoEvidence } from "./demo";
 import { browserFingerprint } from "./fingerprint";
+import { decisionFingerprintSchema } from "./reproducibility";
 export const storedCampaign = z.object({
   id: z.string(),
   created: z.string().datetime(),
@@ -12,6 +13,7 @@ export const storedCampaign = z.object({
   request: requestSchema,
   plan: planSchema,
   alternative: planSchema.nullable(),
+  reproducibility: decisionFingerprintSchema.optional(),
   trace: z.array(
     z.object({
       executionId: z.string(),
