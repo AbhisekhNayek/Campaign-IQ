@@ -28,9 +28,13 @@ export function createApiLimiter(now = () => performance.now()) {
       bucket.requests = 0;
     }
     const rule = profiles[profile];
-    if (bucket.active >= rule.concurrent || bucket.requests >= rule.requests) {
+    const concurrent =
+      process.env.RENDER === "true"
+        ? Math.min(rule.concurrent, 4)
+        : rule.concurrent;
+    if (bucket.active >= concurrent || bucket.requests >= rule.requests) {
       const retry =
-        bucket.active >= rule.concurrent
+        bucket.active >= concurrent
           ? 1
           : Math.ceil((bucket.expires - time) / 1000);
       throw new HttpError(

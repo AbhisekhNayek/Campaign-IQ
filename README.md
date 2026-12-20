@@ -122,7 +122,27 @@ Copy [the environment template](.env.example) to `.env.local` when you need opti
 | `CAMPAIGNIQ_WORKSPACE_TOKEN`, `CAMPAIGNIQ_ORIGIN` | Private gateway credential and browser-facing origin when ingress rewrites the host. |
 | `CAMPAIGNIQ_GITHUB_URL` | Optional HTTPS GitHub repository link for the landing page. |
 
-The public demo starts with `npm run build` and `npm start`. For a local production workspace, set `CAMPAIGNIQ_ACCESS_MODE=local` and run `npm start -- --hostname 127.0.0.1`. [Deployment instructions](docs/deployment.md)
+The public demo starts with `npm run build` and `npm start`. For a local production workspace, set `CAMPAIGNIQ_ACCESS_MODE=local` and run `npm start -- --hostname 127.0.0.1`. The Vercel submission configuration serves the fixture-only demo. [Deployment instructions](docs/deployment.md) · [Submission checklist](submission/submission-checklist.md)
+
+## Deploy on Render Free
+
+Use the repository's [Render Blueprint](render.yaml) or create a **Free Web Service** with the settings below. Connect the CampaignIQ repository and use its root directory. [Render's Next.js deployment guide](https://render.com/docs/deploy-nextjs-app)
+
+| Render setting | Value |
+| --- | --- |
+| Runtime and plan | Node · Free |
+| Node.js version | `22.x`, selected through `package.json`. Remove any conflicting `NODE_VERSION` override. |
+| Root directory | Leave blank for the repository root. |
+| Build command | `npm ci --include=dev && npm run build` |
+| Start command | `npm start -- --hostname 0.0.0.0` |
+| Health check path | `/api/health` |
+| Auto-deploy | Off in the Blueprint |
+
+Set `NODE_ENV=production`, `CAMPAIGNIQ_ACCESS_MODE=demo` and `NEXT_TELEMETRY_DISABLED=1`. Render supplies `PORT` and `RENDER`. Leave provider credentials and the workspace gateway token unset. The build includes development dependencies because Next.js needs the project's TypeScript and CSS tooling. At runtime, `next start` reads `PORT` and runs the App Router API routes. [Render port binding](https://render.com/docs/web-services#port-binding) · [Next.js CLI](https://nextjs.org/docs/app/api-reference/cli/next#next-start-options)
+
+After deployment, open `/api/health` for an uncached `200` response with `{"status":"available"}`. Then open `/demo` and verify Growth, Temporal Safety and Decision Integrity. The public deployment uses bundled evidence and does not need a database, disk or Gemini API key. Next.js uses one build worker on Render, and in-process limits cap concurrent demo work at four requests.
+
+Render Free services can spin down after 15 minutes without traffic. Allow for a cold start when opening the demo. [Render Free plan limits](https://render.com/docs/free)
 
 ## Stack and source map
 
@@ -153,7 +173,7 @@ npm run test:e2e
 npm audit
 ```
 
-Playwright starts the production build on loopback port 3217. Local verification on 2026-12-20 passed ESLint, strict TypeScript, the production build, **125 Vitest tests** and **18 Playwright tests**. The lockfile audit reported **zero findings** in the production-readiness review. [Verification evidence and browser measurements](docs/quality-report.md)
+Playwright starts the production build on loopback port 3217. The Render preparation passed lint, strict TypeScript, the production build, **131 Vitest tests** and **19 Playwright tests**. The earlier submission audit reported zero findings for the same dependency lockfile. [Render verification](docs/deployment.md#render-free) · [Submission verification](submission/verification-results.md)
 
 [GitHub Actions](.github/workflows/quality.yml) runs these checks on pushes and pull requests. The public hosted status was unavailable during this review.
 

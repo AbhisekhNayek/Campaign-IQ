@@ -3,6 +3,39 @@ import { expect, test } from "@playwright/test";
 import type { Trace } from "../lib/model";
 import type { TemporalComparison } from "../lib/scenarios";
 
+test("the mobile demo skips to content and recovers from a platform error", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route(
+    "**/api/demo",
+    (route) =>
+      route.fulfill({
+        status: 504,
+        contentType: "text/plain",
+        body: "FUNCTION_INVOCATION_TIMEOUT",
+      }),
+    { times: 1 },
+  );
+  await page.goto("/demo");
+  await page.keyboard.press("Tab");
+  await expect(
+    page.getByRole("link", { name: "Skip to content" }),
+  ).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("main#main")).toBeFocused();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Action needed" }),
+  ).toContainText("The service is temporarily unavailable.");
+  await page.getByRole("button", { name: "Retry case" }).click();
+  await expect(
+    page.getByText("Plan independently verified", { exact: true }),
+  ).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    390,
+  );
+});
+
 test("landing demo runs without Gemini and tours, compares, prints and exports a computed plan", async ({
   page,
 }) => {

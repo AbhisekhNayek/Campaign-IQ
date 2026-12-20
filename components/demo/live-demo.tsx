@@ -182,7 +182,11 @@ function DemoSession({
       : "Running deterministic planner…";
   return (
     <>
-      <main id="main" className="demo-width demo-work demo-screen">
+      <main
+        id="main"
+        tabIndex={-1}
+        className="demo-width demo-work demo-screen"
+      >
         <aside className="demo-steps">
           <div className="demo-steps-head">
             <h2>{guided ? "Guided tour" : "Explore the results"}</h2>

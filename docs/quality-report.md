@@ -39,7 +39,7 @@ The public synthetic demo is the default production surface. The arbitrary-input
 | Overview `/workspace` | 261 kB | 155 kB |
 | Live demo `/demo` | 202 kB | 202 kB |
 
-Sizes are from Next.js production build reports. The chart loads on demand, evidence displays at most 50 rows per page, and unchanged evidence eligibility is reused between searches. The process caches at most three public fixture baselines for scenarios and trials. Live executions and all private inputs stay out of the cache.
+Sizes are from Next.js production build reports. The chart loads on demand, evidence displays at most 50 rows per page, and unchanged evidence eligibility is reused between searches. The reviewed version cached public fixture baselines. The submission release now recomputes them per invocation. [Final release verification](../submission/verification-results.md)
 
 ### Browser lab observations
 

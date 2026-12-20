@@ -7,7 +7,7 @@ export default function Settings() {
   const { prefs, configure, remove } = useWorkspace(),
     [status, setStatus] = useState("Checking…");
   useEffect(() => {
-    fetch("/api/health")
+    fetch("/api/workspace/status")
       .then((r) => {
         if (!r.ok) throw new Error("Status unavailable");
         return r.json();

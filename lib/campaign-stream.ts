@@ -1,14 +1,17 @@
 import type { ExecutionEvent } from "./execution-observability";
 import type { Result, Trace } from "./model";
+import { apiFailure, readApiJson } from "./client";
 
 export async function consumeCampaign(
   response: Response,
   onStage: (trace: Trace) => void,
 ): Promise<Result> {
-  if (!response.ok) {
-    const body = await response.json();
-    throw new Error(body.error?.message ?? "Campaign could not start");
-  }
+  if (!response.ok) throw apiFailure(response, await readApiJson(response));
+  if (
+    response.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !==
+    "application/x-ndjson"
+  )
+    throw new Error("The service did not return a campaign stream. Try again.");
   if (!response.body) throw new Error("The execution stream is unavailable");
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";

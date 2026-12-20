@@ -2,17 +2,15 @@ import { z } from "zod";
 import { guarded } from "@/lib/api-access";
 import { body } from "@/lib/http";
 import { labCases, makeTrial } from "@/lib/integrity-lab";
-import {
-  demoCases,
-  demoLaterCutoff,
-  liveDemoInput,
-  type DemoCase,
-} from "@/lib/live-demo";
-import { amount, type Result } from "@/lib/model";
+import { demoCases, demoLaterCutoff, liveDemoInput } from "@/lib/live-demo";
+import { amount } from "@/lib/model";
 import { compareCutoffs, runScenario } from "@/lib/scenarios";
 import { runCampaign } from "@/lib/pipeline";
 import { evaluate } from "@/lib/evaluator";
 import { campaignResponse } from "@/lib/stream-response";
+
+export const runtime = "nodejs";
+export const maxDuration = 20;
 
 const demoCase = z.enum(demoCases.map((item) => item.id));
 const command = z.discriminatedUnion("operation", [
@@ -33,29 +31,6 @@ const command = z.discriminatedUnion("operation", [
   }),
 ]);
 
-// At most three trusted fixture baselines. Private input stays out of the cache.
-const baselines = new Map<
-  DemoCase,
-  Promise<Pick<Result, "plan" | "evidence" | "request" | "evaluation">>
->();
-function baseline(caseId: DemoCase) {
-  const existing = baselines.get(caseId);
-  if (existing) return existing;
-  const pending = runCampaign(liveDemoInput(caseId))
-    .then(({ plan, evidence, request, evaluation }) => ({
-      plan,
-      evidence,
-      request,
-      evaluation,
-    }))
-    .catch((error: unknown) => {
-      baselines.delete(caseId);
-      throw error;
-    });
-  baselines.set(caseId, pending);
-  return pending;
-}
-
 export function POST(req: Request) {
   return guarded(
     req,
@@ -74,7 +49,7 @@ export function POST(req: Request) {
         );
       }
       if (action.operation === "scenario") {
-        const original = baseline(action.caseId).then(
+        const original = runCampaign(input).then(
           ({ plan, request, evaluation }) => ({
             result: { plan, request, evaluation },
           }),
@@ -94,7 +69,7 @@ export function POST(req: Request) {
           scenarios: await Promise.all([original, changed]),
         });
       }
-      const trial = makeTrial(await baseline(action.caseId), action.kind);
+      const trial = makeTrial(await runCampaign(input), action.kind);
       return Response.json({
         description: trial.description,
         evaluation: evaluate(

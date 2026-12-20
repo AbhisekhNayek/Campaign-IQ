@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: campaigniq
+    runtime: node
+    plan: free
+    autoDeployTrigger: "off"
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start -- --hostname 0.0.0.0
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: CAMPAIGNIQ_ACCESS_MODE
+        value: demo
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"

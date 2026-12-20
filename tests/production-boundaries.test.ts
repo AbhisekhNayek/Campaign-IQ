@@ -2,7 +2,10 @@ import { afterEach, expect, it, vi } from "vitest";
 import { POST as demo } from "../app/api/demo/route";
 import { POST as run } from "../app/api/campaigns/run/route";
 import { POST as ai } from "../app/api/ai/understand/route";
+import { POST as creative } from "../app/api/ai/analyze-creative/route";
 import { POST as evaluate } from "../app/api/evaluate/route";
+import { GET as health } from "../app/api/health/route";
+import { GET as workspaceStatus } from "../app/api/workspace/status/route";
 import { consumeCampaign } from "../lib/campaign-stream";
 import { createApiLimiter } from "../lib/api-access";
 import { demoRequest, demoEvidence } from "../lib/demo";
@@ -68,6 +71,45 @@ it("requires a configured private gateway credential for arbitrary input", async
   expect(allowed.status).toBe(200);
   expect(allowed.headers.get("Cache-Control")).toBe("private, no-store");
   expect((await allowed.json()).evaluation.verified).toBe(true);
+});
+
+it("serves a public health probe on Render without exposing workspace status", async () => {
+  vi.stubEnv("RENDER", "true");
+  vi.stubEnv("CAMPAIGNIQ_ACCESS_MODE", "local");
+  vi.stubEnv("GEMINI_API_KEY", "test-only-key");
+  const request = new Request(origin + "/api/workspace/status");
+  const probe = health();
+  expect(probe.status).toBe(200);
+  expect(probe.headers.get("Cache-Control")).toBe("no-store");
+  expect(await probe.json()).toEqual({ status: "available" });
+  expect((await workspaceStatus(request)).status).toBe(403);
+  expect((await run(post(fullInput))).status).toBe(403);
+
+  vi.stubEnv("CAMPAIGNIQ_ACCESS_MODE", "private");
+  const token = "private-gateway-test-token-for-render";
+  vi.stubEnv("CAMPAIGNIQ_WORKSPACE_TOKEN", token);
+  expect((await workspaceStatus(request)).status).toBe(401);
+  const authorized = new Request(request, {
+    headers: { Authorization: "Bearer " + token },
+  });
+  const response = await workspaceStatus(authorized);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({
+    status: "available",
+    engineVersion: expect.any(String),
+    geminiConfigured: true,
+  });
+});
+
+it("bounds simultaneous demo work on Render", () => {
+  vi.stubEnv("RENDER", "true");
+  const acquire = createApiLimiter();
+  const releases = Array.from({ length: 4 }, () => acquire("demo"));
+  expect(() => acquire("demo")).toThrow(
+    expect.objectContaining({ status: 429 }),
+  );
+  releases.forEach((release) => release());
+  acquire("demo")();
 });
 
 it("enforces the configured browser origin and a smaller request limit for text and fixture routes", async () => {
@@ -142,7 +184,7 @@ it("bounds concurrent work and budgets new requests separately across time windo
   acquire("ai")();
 });
 
-it("returns only comparable data for a shared public scenario baseline", async () => {
+it("recomputes the deterministic public scenario baseline and returns only comparable data", async () => {
   const scenario = {
     operation: "scenario",
     caseId: "growth",
@@ -162,3 +204,33 @@ it("returns only comparable data for a shared public scenario baseline", async (
   ]);
   expect(first[1].result.plan.allocated).toBe(8_000_000);
 });
+
+it.each([
+  { VERCEL: "1", VERCEL_ENV: "", mode: "local" },
+  { VERCEL: "", VERCEL_ENV: "preview", mode: "private" },
+  { VERCEL: "", VERCEL_ENV: "production", mode: "local" },
+])(
+  "keeps hosted requests fixture-only despite a conflicting workspace mode",
+  async ({ VERCEL, VERCEL_ENV, mode }) => {
+    vi.stubEnv("VERCEL", VERCEL);
+    vi.stubEnv("VERCEL_ENV", VERCEL_ENV);
+    vi.stubEnv("CAMPAIGNIQ_ACCESS_MODE", mode);
+    const sentinel = "fake-secret-for-release-boundary-check";
+    vi.stubEnv("GEMINI_API_KEY", sentinel);
+    vi.stubEnv("CAMPAIGNIQ_WORKSPACE_TOKEN", sentinel);
+    const headers = { Authorization: "Bearer " + sentinel };
+    for (const response of [
+      await ai(post({ text: "Draft a brief" }, headers)),
+      await creative(post({ text: "Analyze a brief" }, headers)),
+      await run(post(fullInput, headers)),
+    ]) {
+      expect(response.status).toBe(403);
+      expect(await response.text()).not.toContain(sentinel);
+    }
+    const response = await demo(post({ operation: "run", caseId: "growth" }));
+    expect(response.status).toBe(200);
+    const result = await response.text();
+    expect(result).not.toContain(sentinel);
+    expect(JSON.parse(result).evaluation.verified).toBe(true);
+  },
+);

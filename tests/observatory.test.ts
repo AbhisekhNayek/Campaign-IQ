@@ -112,6 +112,7 @@ describe("campaign execution events", () => {
           controller.close();
         },
       }),
+      { headers: response.headers },
     );
     const transitions: Trace[] = [];
     expect(
@@ -126,8 +127,25 @@ describe("campaign execution events", () => {
     >;
     expect(summarizeExecution([start.trace]).duration).toBeNull();
     await expect(
-      consumeCampaign(new Response(first), () => {}),
+      consumeCampaign(
+        new Response(first, { headers: response.headers }),
+        () => {},
+      ),
     ).rejects.toThrow(/ended before/);
+  });
+  it("shows a recoverable message for gateway failures and unexpected HTML", async () => {
+    await expect(
+      consumeCampaign(
+        new Response("FUNCTION_INVOCATION_TIMEOUT", { status: 504 }),
+        () => {},
+      ),
+    ).rejects.toThrow("temporarily unavailable");
+    await expect(
+      consumeCampaign(
+        new Response("<html>Deployment protection</html>"),
+        () => {},
+      ),
+    ).rejects.toThrow("did not return a campaign stream");
   });
 });
 

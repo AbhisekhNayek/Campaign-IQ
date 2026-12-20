@@ -1,7 +1,7 @@
 const nextConfig = {
   poweredByHeader: false,
   devIndicators: false,
-  experimental: { cpus: 2 },
+  experimental: { cpus: process.env.RENDER === "true" ? 1 : 2 },
   async headers() {
     return [
       {

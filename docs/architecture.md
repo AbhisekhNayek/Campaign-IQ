@@ -59,10 +59,10 @@ Provider calls have a deadline and schema-checked replies. Pricing estimates are
 | [Evaluator](../lib/evaluator.ts) | Independent reconstruction and release checks. |
 | [Pipeline](../lib/pipeline.ts) and [stream adapter](../lib/stream-response.ts) | Stage transitions and terminal API results. |
 | [Gemini adapter](../lib/ai.ts) and [image preparation](../lib/creative-image.ts) | Server-held credentials, parsing, bounded image decoding, and qualitative use. |
-| [Public demo API](../app/api/demo/route.ts) | Fixed synthetic cases and a process-local cache of at most three public baselines. Live runs execute afresh. |
+| [Public demo API](../app/api/demo/route.ts) | Resolves synthetic cases and recomputes plans and baselines within each invocation. |
 | [Workspace state](../components/workspace/state.tsx) | Session drafts, imports, execution state, and opt-in browser history for bundled-ledger decisions. |
 
-Production defaults to the public fixture API. Workspace routes accept arbitrary evidence in local mode or through a private authentication gateway. Private requests and results stay outside the demo cache. API responses use `Cache-Control: private, no-store`. [Deployment and data handling](deployment.md)
+Production defaults to the public fixture API. Vercel deployments use demo mode when their system environment identifies the platform. Workspace routes accept arbitrary evidence in local mode or through a private authentication gateway on a separate host. API responses use `Cache-Control: private, no-store`. [Deployment and data handling](deployment.md)
 
 ## Reproducibility
 
