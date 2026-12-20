@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="https://campaigniq-shwb.onrender.com"><strong>Open CampaignIQ</strong></a> ·
   <a href="#try-the-demo">Try the demo</a> ·
   <a href="#how-it-works">Architecture</a> ·
   <a href="#getting-started">Getting started</a> ·
