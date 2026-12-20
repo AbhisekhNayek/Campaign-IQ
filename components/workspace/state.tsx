@@ -9,15 +9,11 @@ import {
   ReactNode,
 } from "react";
 import { z } from "zod";
-import {
-  Campaign,
-  Result,
-  Evidence,
-  Trace,
-  currency,
-} from "@/lib/model";
+import { Campaign, Result, Evidence, Trace, currency } from "@/lib/model";
 import { demoEvidence, demoRequest } from "@/lib/demo";
-import {historyEntries,restoreHistory,storedCampaign} from "@/lib/history";
+import type { AICall, RunStatus } from "@/lib/execution-observability";
+export type { AICall } from "@/lib/execution-observability";
+import { historyEntries, restoreHistory, storedCampaign } from "@/lib/history";
 const prefsSchema = z.object({
   theme: z.enum(["light", "dark", "system"]),
   currency,
@@ -28,13 +24,6 @@ const defaults: Prefs = { theme: "light", currency: "USD", save: true };
 const histKey = "ciq.history.v1",
   prefsKey = "ciq.preferences.v1";
 type Setter<T> = Dispatch<SetStateAction<T>>;
-export type AICall = {
-  model: string;
-  started: string;
-  duration: number;
-  inputTokens: number | null;
-  outputTokens: number | null;
-};
 type State = {
   ready: boolean;
   history: Result[];
@@ -51,6 +40,12 @@ type State = {
   trace: Trace[];
   setTrace: Setter<Trace[]>;
   notice: string;
+  runStatus: RunStatus;
+  setRunStatus: Setter<RunStatus>;
+  aiCalls: AICall[];
+  recordAiCall: (call: AICall) => void;
+  draftAssistance: AICall | null;
+  setDraftAssistance: Setter<AICall | null>;
 };
 const C = createContext<State | null>(null);
 export function Provider({ children }: { children: ReactNode }) {
@@ -62,6 +57,16 @@ export function Provider({ children }: { children: ReactNode }) {
     [draft, setDraft] = useState(demoRequest),
     [trace, setTrace] = useState<Trace[]>([]),
     [notice, setNotice] = useState("");
+  const [runStatus, setRunStatus] = useState<RunStatus>({ phase: "idle" });
+  const [aiCalls, setAiCalls] = useState<AICall[]>([]);
+  const [draftAssistance, setDraftAssistance] = useState<AICall | null>(null);
+  function recordAiCall(call: AICall) {
+    setAiCalls((previous) =>
+      call.id && previous.some((row) => row.id === call.id)
+        ? previous
+        : [...previous, call],
+    );
+  }
   useEffect(() => {
     try {
       const raw = localStorage.getItem(prefsKey);
@@ -70,19 +75,37 @@ export function Provider({ children }: { children: ReactNode }) {
         setPrefs(p);
         setDraft((r) => ({ ...r, currency: p.currency }));
       }
-    }catch{setNotice("Saved preferences could not be loaded.");}
-    let live=true;
-    async function hydrate(){
-      try{
-       const {records,skipped}=await restoreHistory(localStorage.getItem(histKey));
-       if(!live)return;
-       setHistory(records);setActive(records[0]??null);setTrace(records[0]?.trace??[]);
-       if(skipped)setNotice(skipped+" saved decision(s) could not be matched to an intact record and evidence snapshot.");
-      }catch{if(live)setNotice("Saved workspace data could not be loaded. Your current session is available.");}
-      finally{if(live)setReady(true);}
+    } catch {
+      setNotice("Saved preferences could not be loaded.");
+    }
+    let live = true;
+    async function hydrate() {
+      try {
+        const { records, skipped } = await restoreHistory(
+          localStorage.getItem(histKey),
+        );
+        if (!live) return;
+        setHistory(records);
+        setActive(records[0] ?? null);
+        setTrace(records[0]?.trace ?? []);
+        if (skipped)
+          setNotice(
+            skipped +
+              " saved decision(s) could not be matched to an intact record and evidence snapshot.",
+          );
+      } catch {
+        if (live)
+          setNotice(
+            "Saved workspace data could not be loaded. Your current session is available.",
+          );
+      } finally {
+        if (live) setReady(true);
+      }
     }
     void hydrate();
-    return ()=>{live=false;};
+    return () => {
+      live = false;
+    };
   }, []);
   useEffect(() => {
     if (!ready) return;
@@ -101,11 +124,9 @@ export function Provider({ children }: { children: ReactNode }) {
     }
     return () => query.removeEventListener("change", apply);
   }, [prefs, ready]);
-  function updateDevice(
-    update: (list:unknown[]) => unknown[],
-  ) {
+  function updateDevice(update: (list: unknown[]) => unknown[]) {
     try {
-      const list=historyEntries(localStorage.getItem(histKey));
+      const list = historyEntries(localStorage.getItem(histKey));
       localStorage.setItem(histKey, JSON.stringify(update(list)));
     } catch {
       setNotice(
@@ -115,7 +136,11 @@ export function Provider({ children }: { children: ReactNode }) {
   }
   function open(r: Result) {
     setActive(r);
-    setTrace(r.trace);
+    if (runStatus.phase !== "running") {
+      setTrace(r.trace);
+      setRunStatus({ phase: "completed" });
+    }
+    setDraftAssistance(null);
     setDraft(r.request);
     setEvidence(r.evidence);
   }
@@ -129,7 +154,10 @@ export function Provider({ children }: { children: ReactNode }) {
           ? demoEvidence
           : r.evidence,
     };
-    setHistory(previous=>[entry,...previous.filter(x=>x.id!==entry.id)]);
+    setHistory((previous) => [
+      entry,
+      ...previous.filter((x) => x.id !== entry.id),
+    ]);
     setActive(entry);
     setTrace(entry.trace);
     if (prefs.save && entry.evidence === demoEvidence)
@@ -140,10 +168,25 @@ export function Provider({ children }: { children: ReactNode }) {
     setHistory(next);
     if (!id || active?.id === id) {
       setActive(next[0] ?? null);
-      setTrace(next[0]?.trace ?? []);
+      if (runStatus.phase !== "running") {
+        setTrace(next[0]?.trace ?? []);
+        setRunStatus({ phase: "idle" });
+      }
     }
-    if(id){updateDevice(list=>list.filter(r=>!(typeof r==="object"&&r!==null&&"id" in r&&r.id===id)));}
-    else {try{localStorage.removeItem(histKey);}catch{setNotice("Device history could not be cleared.");}}
+    if (id) {
+      updateDevice((list) =>
+        list.filter(
+          (r) =>
+            !(typeof r === "object" && r !== null && "id" in r && r.id === id),
+        ),
+      );
+    } else {
+      try {
+        localStorage.removeItem(histKey);
+      } catch {
+        setNotice("Device history could not be cleared.");
+      }
+    }
   }
   return (
     <C.Provider
@@ -163,6 +206,12 @@ export function Provider({ children }: { children: ReactNode }) {
         trace,
         setTrace,
         notice,
+        runStatus,
+        setRunStatus,
+        aiCalls,
+        recordAiCall,
+        draftAssistance,
+        setDraftAssistance,
       }}
     >
       {children}

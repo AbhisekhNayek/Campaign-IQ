@@ -22,6 +22,8 @@ export const storedCampaign = z.object({
       started: z.string(),
       finished: z.string().nullable(),
       duration: z.number().nullable(),
+      offsetMs: z.number().nonnegative().optional(),
+      elapsedMs: z.number().nonnegative().optional(),
       inputs: z.record(z.string(), z.unknown()),
       outputs: z.record(z.string(), z.unknown()),
       refs: z.array(z.string()),

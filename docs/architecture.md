@@ -25,5 +25,7 @@ The simulator compares only compatible outcome units, with each scenario running
 
 The reproducibility record hashes normalized request fields, the evidence fingerprint, engine version, optimization settings and deterministic primary and alternative plans. Timestamps of execution, trace state and Gemini commentary stay outside the output hash. Decision replay computes fresh values and verifies the saved plan payload against its output hash. These digests support comparison of content and do not authenticate its author. Legacy results without a reproducibility record can create a baseline by rerunning in Campaign Studio.
 
+The Execution Observatory reads the same NDJSON stage events as Campaign Studio. It orders stages by pipeline position, preserves blocked and failed stages, and distinguishes a running workspace execution from archived decisions. The React Flow diagram and timeline share one inspector. Stage data exposes observed rates and their units, policy bounds, provenance references and verification outcomes. Gemini receipts contain operational metadata and usage counts without private model reasoning. [React Flow accessibility](https://reactflow.dev/learn/advanced-use/accessibility)
+
 The landing preview computes the bundled example locally using the same pure engine and independent evaluator. Workspace counts reflect actual completed executions. Request IDs, durations and creation timestamps vary by execution. Allocation output is deterministic for a fixed normalized request, dataset and engine version.
 

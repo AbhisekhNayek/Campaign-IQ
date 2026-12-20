@@ -4,13 +4,13 @@ Baseline revision: `a243707`. Scope: the existing Next.js application, runtime a
 
 ## Prioritized implementation checklist
 
-- [ ] P0 — exclude observations beyond the actual delivery period and compare availability instants without dropping fractional seconds.
-- [ ] P0 — independently verify allocation efficiency for nearly equal rational rates and deterministic ties.
-- [ ] P0 — bind restored decisions to the exact evidence fingerprint and keep damaged entries from blocking valid history.
-- [ ] P0 — keep asynchronous evaluation reports bound to their execution when the user changes campaigns.
-- [ ] P1 — align import review with channel-level requirements, preserve valid comparisons when a sibling scenario is invalid, and distinguish session AI activity from campaign traces.
+- [x] P0 — exclude observations beyond the actual delivery period and compare availability instants without dropping fractional seconds.
+- [x] P0 — independently verify allocation efficiency for nearly equal rational rates and deterministic ties.
+- [x] P0 — bind restored decisions to the exact evidence fingerprint and keep damaged entries from blocking valid history.
+- [x] P0 — keep asynchronous evaluation reports bound to their execution when the user changes campaigns.
+- [x] P1 — align import review with channel-level requirements, preserve valid comparisons when a sibling scenario is invalid, and distinguish session AI activity from campaign traces.
 - [ ] P1 — review locked dependency advisories and remediate applicable findings.
-- [ ] P1 — validate the complete request-to-plan flow, including failure stages, using lint, strict TypeScript, Vitest, Playwright and a production build.
+- [x] P1 — validate the complete request-to-plan flow, including failure stages, using lint, strict TypeScript, Vitest, Playwright and a production build.
 
 ## Baseline inventory
 
@@ -25,5 +25,13 @@ Baseline revision: `a243707`. Scope: the existing Next.js application, runtime a
 | Fixed data and placeholders | The fixture, initial configuration, pipeline labels and hero diagram are authored examples or interface content. No fabricated live allocation, verification score or timer-driven progress was found. |
 | Public deployment | Local single-user use is implemented. Identity, tenant authorization, durable shared storage, distributed limits and provider quotas are deployment gaps. |
 
-Verification results and remaining work are recorded below after the checks finish.
+## Execution Observatory
+
+- [x] Connect the architecture diagram, timeline and stage inspector to Campaign Studio’s NDJSON events. Preserve the live execution across workspace navigation and make archived traces selectable.
+- [x] Record stage timing, input and output summaries, evidence references, and independent verification results. Include failed and blocked stages in the trace.
+- [x] Display measured Gemini requests and provider-reported token usage. Show estimated cost only when configured rates cover the reported usage.
+- [x] Cover successful, blocked and interrupted streams in tests. Exercise navigation during an active stream and the React Flow controls in Playwright.
+- [ ] Run a live Gemini acceptance session with authorized credentials. The automated provider checks use test fixtures.
+
+Lint, strict TypeScript and the production build passed. Vitest passed 118 tests and Playwright passed 13 tests against the production build. Browser review covered the observatory at desktop, tablet and mobile widths, including the minimap and fullscreen view.
 

@@ -42,6 +42,8 @@ export async function runCampaign(
   input: RunInput,
   emit: (e: Trace) => void = () => {},
 ): Promise<Result & { reproducibility: DecisionFingerprint }> {
+  const clock = performance.now();
+  const elapsed = () => Number((performance.now() - clock).toFixed(3));
   const evidence = datasetSchema.parse(input.evidence);
   const id = randomUUID(),
     created = new Date().toISOString(),
@@ -53,6 +55,7 @@ export async function runCampaign(
     fn: () => T,
     summary: (v: T) => Record<string, unknown>,
     refs: string[] = [],
+    resultRefs?: (value: T) => string[],
   ): Promise<T> {
     const t = performance.now();
     const row: Trace = {
@@ -62,6 +65,7 @@ export async function runCampaign(
       started: new Date().toISOString(),
       finished: null,
       duration: null,
+      offsetMs: elapsed(),
       inputs,
       outputs: {},
       refs,
@@ -75,6 +79,7 @@ export async function runCampaign(
     try {
       const value = fn();
       row.outputs = summary(value);
+      if (resultRefs) row.refs = resultRefs(value);
       row.status = "Completed";
       row.validation =
         row.outputs.verified === false ? "Review required" : "Completed";
@@ -88,6 +93,7 @@ export async function runCampaign(
     } finally {
       row.finished = new Date().toISOString();
       row.duration = Number((performance.now() - t).toFixed(3));
+      row.elapsedMs = elapsed();
       trace.push(row);
       emit({ ...row });
       if (row.status === "Failed") {
@@ -99,6 +105,7 @@ export async function runCampaign(
             started: row.finished,
             finished: row.finished,
             duration: 0,
+            offsetMs: row.elapsedMs,
             inputs: {},
             outputs: {},
             refs: [],
@@ -121,7 +128,16 @@ export async function runCampaign(
     "Request understanding",
     { objective: input.request.objective },
     () => requestSchema.parse(input.request),
-    (validated) => ({ validated: true, channelCount: validated.rules.length }),
+    (validated) => ({
+      validated: true,
+      channelCount: validated.rules.length,
+      objective: validated.objective,
+      budgetMinor: validated.budget,
+      currency: validated.currency,
+      asOf: validated.asOf,
+      outcomeTarget: validated.outcomeTarget ?? null,
+      channelLimits: validated.rules,
+    }),
   );
   await stage(
     "Evidence retrieval",
@@ -130,22 +146,59 @@ export async function runCampaign(
     (x) => ({ records: x.length }),
     evidence.map((e) => e.id),
   );
-  const timely = await stage(
+  const temporal = await stage(
     "Temporal validation",
-    { asOf: r.asOf },
-    () => evidence.filter((e) => !temporalReason(e, r.asOf)),
-    (x) => ({ eligible: x.length, excluded: evidence.length - x.length }),
+    { asOf: r.asOf, records: evidence.length },
+    () => {
+      const included: Evidence[] = [],
+        excluded: { id: string; reason: string }[] = [];
+      for (const row of evidence) {
+        const reason = temporalReason(row, r.asOf);
+        if (reason) excluded.push({ id: row.id, reason });
+        else included.push(row);
+      }
+      return { included, excluded };
+    },
+    ({ included, excluded }) => ({
+      eligible: included.length,
+      excluded: excluded.length,
+      exclusions: excluded,
+    }),
+    [],
+    (value) => value.included.map((row) => row.id),
   );
+  const timely = temporal.included;
   const plan = await stage(
     "Reasoning engine",
-    { objective: r.objective },
+    {
+      objective: r.objective,
+      budgetMinor: r.budget,
+      records: timely.length,
+      maxCPA: r.maxCPA,
+      minROAS: r.minROAS,
+      outcomeTarget: r.outcomeTarget ?? null,
+    },
     () => allocate(r, timely),
     (x) => ({
       model: x.model,
       expected: x.expected,
+      citedRecords: new Set(x.allocations.flatMap((row) => row.refs)).size,
+      fundingOrder: x.allocations.map((row) => row.channel),
       channels: candidates(r, timely).map((c) => ({
         channel: c.rule.channel,
+        eligible: !c.reason,
         reason: c.reason,
+        observedSpendMinor: c.spend,
+        observedOutcomes: c.records.length ? c.outcomes : null,
+        rateBasis: c.spend ? c.outcomes + " / " + c.spend : null,
+        floorMinor: c.rule.min,
+        effectiveCapMinor: c.cap,
+        allocatedMinor:
+          x.allocations.find((row) => row.channel === c.rule.channel)?.amount ??
+          0,
+        projectedOutcome:
+          x.allocations.find((row) => row.channel === c.rule.channel)
+            ?.expected ?? null,
       })),
     }),
     timely.map((e) => e.id),
@@ -165,13 +218,39 @@ export async function runCampaign(
     "Independent evaluator",
     { plan: plan.model },
     () => evaluate(r, evidence, plan),
-    (x) => ({ verified: x.verified, checks: x.checks.length }),
+    (x) => ({
+      verified: x.verified,
+      checks: x.checks.length,
+      failedChecks: x.checks.filter(
+        (check) =>
+          check.status === "Failed" || check.status === "Insufficient evidence",
+      ).length,
+      findings: x.checks.filter(
+        (check) =>
+          check.status === "Failed" ||
+          check.status === "Warning" ||
+          check.status === "Insufficient evidence",
+      ),
+    }),
+    [...new Set(plan.allocations.flatMap((row) => row.refs))],
   );
-  await stage(
+  const reproducibility = await stage(
     "Final campaign plan",
     { verified: evaluation.verified },
-    () => finalizePlan(plan, evaluation),
-    (x) => ({ allocated: x.allocated, objective: x.objective }),
+    () =>
+      decisionFingerprint(
+        r,
+        fp,
+        engineVersion,
+        finalizePlan(plan, evaluation),
+        alternative,
+      ),
+    (x) => ({
+      allocated: plan.allocated,
+      objective: plan.objective,
+      decision: x.decision,
+    }),
+    [...new Set(plan.allocations.flatMap((row) => row.refs))],
   );
   return {
     id,
@@ -184,12 +263,6 @@ export async function runCampaign(
     evaluation,
     trace,
     alternative,
-    reproducibility: decisionFingerprint(
-      r,
-      fp,
-      engineVersion,
-      plan,
-      alternative,
-    ),
+    reproducibility,
   };
 }

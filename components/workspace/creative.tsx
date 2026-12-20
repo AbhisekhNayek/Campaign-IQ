@@ -9,7 +9,7 @@ import {
 import { errText, post } from "@/lib/client";
 import { Button } from "@/components/ui/button";
 import { Field, ErrorBox } from "./common";
-import type { AICall } from "./state";
+import { useWorkspace, type AICall } from "./state";
 
 async function encode(file: File | null) {
   if (!file) return undefined;
@@ -27,6 +27,7 @@ async function encode(file: File | null) {
 }
 
 export function Creative() {
+  const { recordAiCall } = useWorkspace();
   const [text, setText] = useState("");
   const [audience, setAudience] = useState("");
   const [brandReference, setBrand] = useState("");
@@ -47,13 +48,17 @@ export function Creative() {
         throw new Error("Upload Variant A before comparing Variant B.");
       const [image, variantB] = await Promise.all([encode(a), encode(b)]);
       setReview(
-        await post<typeof review>("ai/analyze-creative", {
-          text,
-          audience,
-          brandReference,
-          image,
-          variantB,
-        }),
+        await post<typeof review>(
+          "ai/analyze-creative",
+          {
+            text,
+            audience,
+            brandReference,
+            image,
+            variantB,
+          },
+          recordAiCall,
+        ),
       );
     } catch (error) {
       setError(errText(error));

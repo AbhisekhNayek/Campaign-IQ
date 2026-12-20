@@ -45,6 +45,14 @@ The simulation endpoint also accepts `{scenarios:[requestA,requestB,...],evidenc
 
 The creative endpoint accepts `{text?,audience?,brandReference?,image?,variantB?}`. Image objects contain the MIME type and canonical base64 data. Variant B requires Variant A. Each upload is limited to 700,000 bytes and eight megapixels. The server decodes still PNG or JPEG input and sends a re-encoded image to Gemini without source metadata. Output is strict JSON covering messaging, readability, CTA, audience relevance, brand consistency and qualitative A/B differences. Audience, brand and A/B observations require the corresponding context. Numeric performance claims are rejected, and creative observations never enter the evidence ledger. [Sharp input options](https://sharp.pixelplumbing.com/api-constructor/)
 
+## Execution Observatory
+
+Every stage transition carries the execution ID, status, UTC timestamps, structured summaries, evidence references and validation result. New runs include monotonic `offsetMs`, measured from pipeline entry, and `elapsedMs` at the stage terminal event. Stage `duration` measures that stage, while the completed or failed pipeline duration includes inter-stage overhead. Skipped stages record the blocker and share the failure timestamp. Historical traces without monotonic offsets use recorded wall-clock timestamps. NDJSON progress is usable from Campaign Studio and the Agent Workflow view.
+
+Gemini endpoints return a sanitized request receipt when a provider attempt occurred. The receipt carries operation, model, status, timestamps, duration and provider-reported token counts when available. Failed provider attempts return their receipt with the structured API error. Client-side checks, malformed uploads and missing credentials never count as provider attempts. The workspace keeps a session log. Only reviewed brief interpretation is linked to a campaign execution. Creative results and activity stay independent from the allocator.
+
+Optional `GEMINI_PRICING_JSON` maps an exact model ID to an object with `inputUsdPerMillion`, `outputUsdPerMillion` and an HTTPS `source` for the applicable standard text and image rates. Supply current rates for the configured billing tier and model. No rates are bundled. An estimate requires consistent reported input, output and total token counts. It includes reported thinking tokens and is withheld for cached input or unsupported token categories. No application response-cache instrumentation is enabled. [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing)
+
 ## Stream and failures
 
 Send Accept: application/x-ndjson to the run endpoint to consume newline-delimited events. Stage records contain type "stage" and trace. A successful run ends with type "result" and result. A failed run ends with type "error" and error. Once the stream starts its HTTP status is already committed. Inspect the terminal event before treating the run as successful.

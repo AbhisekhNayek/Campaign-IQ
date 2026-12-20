@@ -242,6 +242,8 @@ export type Trace = {
   started: string;
   finished: string | null;
   duration: number | null;
+  offsetMs?: number;
+  elapsedMs?: number;
   inputs: Record<string, unknown>;
   outputs: Record<string, unknown>;
   refs: string[];

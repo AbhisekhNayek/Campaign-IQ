@@ -99,12 +99,31 @@ describe("HTTP boundaries", () => {
       );
     },
   );
-  it("applies pooled thresholds to the import review",async()=>{
-    const res=await validate(req({format:"json",content:JSON.stringify(evidence),request:{...request,maxCPA:1}}));
-    expect((await res.json()).review.find((r:{id:string})=>r.id==="SYN-101").reason).toContain("CPA");
+  it("applies pooled thresholds to the import review", async () => {
+    const res = await validate(
+      req({
+        format: "json",
+        content: JSON.stringify(evidence),
+        request: { ...request, maxCPA: 1 },
+      }),
+    );
+    expect(
+      (await res.json()).review.find((r: { id: string }) => r.id === "SYN-101")
+        .reason,
+    ).toContain("CPA");
   });
-  it("preserves the successful sibling of an invalid scenario",async()=>{
-    const res=await simulate(req({scenarios:[{request,evidence},{request:{...request,budget:-1},evidence}]}));const {scenarios}=await res.json();expect(scenarios[0].result.evaluation.verified).toBe(true);expect(scenarios[1].error.status).toBe(400);
+  it("preserves the successful sibling of an invalid scenario", async () => {
+    const res = await simulate(
+      req({
+        scenarios: [
+          { request, evidence },
+          { request: { ...request, budget: -1 }, evidence },
+        ],
+      }),
+    );
+    const { scenarios } = await res.json();
+    expect(scenarios[0].result.evaluation.verified).toBe(true);
+    expect(scenarios[1].error.status).toBe(400);
   });
   it("rejects CSV with an invalid numeric field", async () => {
     const res = await validate(
@@ -151,7 +170,15 @@ describe("Gemini failure handling", () => {
     vi.stubEnv("GEMINI_API_KEY", "test-only");
     generate.mockRejectedValue(new Error("SECRET"));
     const res = await understand(req({ text: "A brief" }));
-    expect(await res.text()).not.toContain("SECRET");
+    const payload = await res.json();
+    expect(JSON.stringify(payload)).not.toContain("SECRET");
+    expect(payload.call).toMatchObject({
+      operation: "Brief interpretation",
+      status: "Failed",
+      inputTokens: null,
+      outputTokens: null,
+      estimate: null,
+    });
   });
   it("records typed output and actual token usage", async () => {
     vi.stubEnv("GEMINI_API_KEY", "test-only");
@@ -162,6 +189,44 @@ describe("Gemini failure handling", () => {
     const x = await (await understand(req({ text: "100 dollars" }))).json();
     expect(x.result.budget).toBe(10000);
     expect(x.call.inputTokens).toBe(24);
+    expect(x.call).toMatchObject({
+      status: "Completed",
+      operation: "Brief interpretation",
+      outputTokens: 10,
+      estimate: null,
+    });
+  });
+  it("reports pricing only when configured rates cover the reported Gemini usage", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-only");
+    vi.stubEnv("GEMINI_MODEL", "demo-model");
+    vi.stubEnv(
+      "GEMINI_PRICING_JSON",
+      JSON.stringify({
+        "demo-model": {
+          inputUsdPerMillion: 2,
+          outputUsdPerMillion: 4,
+          source: "https://example.test/rates",
+        },
+      }),
+    );
+    generate.mockResolvedValue({
+      text: '{"notes":"Review the objective"}',
+      usageMetadata: {
+        promptTokenCount: 24,
+        candidatesTokenCount: 10,
+        thoughtsTokenCount: 4,
+        totalTokenCount: 38,
+        cachedContentTokenCount: 0,
+      },
+    });
+    const response = await understand(req({ text: "Run a campaign" }));
+    const { call } = await response.json();
+    expect(call).toMatchObject({
+      thinkingTokens: 4,
+      cachedInputTokens: 0,
+      estimate: { source: "https://example.test/rates" },
+    });
+    expect(call.estimate.usd).toBeCloseTo(0.000104);
   });
   it("rejects mislabeled images before contacting Gemini", async () => {
     expect(

@@ -4,24 +4,37 @@ import Link from "next/link";
 import { ArrowRight, Database, Play, Settings2, Sparkles } from "lucide-react";
 import { z } from "zod";
 import { interpretation } from "@/lib/ai-schema";
-import { requestSchema, Result, Trace } from "@/lib/model";
+import { requestSchema } from "@/lib/model";
 import { demoEvidence } from "@/lib/demo";
 import { errText, post } from "@/lib/client";
 import { Button } from "@/components/ui/button";
 import { AICall, useWorkspace } from "./state";
+import { consumeCampaign } from "@/lib/campaign-stream";
+import { attachAssistance, mergeTrace } from "@/lib/execution-observability";
 import { Heading, ErrorBox, Field } from "./common";
 import { CampaignForm } from "./form";
 import { Importer } from "./importer";
 import { useToast } from "./toasts";
 import { Results } from "./result";
 export default function Studio() {
-  const { draft, setDraft, evidence, active, save, trace, setTrace } =
-      useWorkspace(),
+  const {
+      draft,
+      setDraft,
+      evidence,
+      active,
+      save,
+      trace,
+      setTrace,
+      runStatus,
+      setRunStatus,
+      recordAiCall,
+      draftAssistance,
+      setDraftAssistance,
+    } = useWorkspace(),
     notify = useToast(),
     [mode, setMode] = useState("Structured"),
     [text, setText] = useState(""),
     [notes, setNotes] = useState(""),
-    [interpretationCall, setInterpretationCall] = useState<AICall | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(""),
     [show, setShow] = useState(!!active && active.request.name === draft.name);
@@ -32,11 +45,11 @@ export default function Studio() {
       const x = await post<{
         result: z.infer<typeof interpretation>;
         call: AICall;
-      }>("ai/understand", { text });
+      }>("ai/understand", { text }, recordAiCall);
       const { notes, ...fields } = x.result;
       setDraft((r) => ({ ...r, ...fields }));
 
-      setInterpretationCall(x.call);
+      setDraftAssistance(x.call);
       setNotes(
         notes +
           " Review all fields, including retained configuration defaults.",
@@ -50,7 +63,9 @@ export default function Studio() {
     }
   }
   async function run() {
+    if (runStatus.phase === "running") return;
     setError("");
+    setRunStatus({ phase: "running" });
     setBusy("run");
     setShow(false);
     setTrace([]);
@@ -70,64 +85,28 @@ export default function Studio() {
         },
         body: JSON.stringify({ request: draft, evidence }),
       });
-      if (!res.ok) throw new Error((await res.json()).error.message);
-      const reader = res.body!.getReader(),
-        decoder = new TextDecoder();
-      let buffer = "",
-        complete = false;
-      for (;;) {
-        const { value, done } = await reader.read();
-        buffer += decoder.decode(value, { stream: !done });
-        const lines = buffer.split("\n");
-        buffer = lines.pop() || "";
-        for (const line of lines.filter(Boolean)) {
-          const e = JSON.parse(line) as {
-            type: string;
-            trace: Trace;
-            result: Result;
-            error: { message: string };
-          };
-          if (e.type === "stage")
-            setTrace((prev) => [
-              ...prev.filter((t) => t.stage !== e.trace.stage),
-              e.trace,
-            ]);
-          if (e.type === "error") throw new Error(e.error.message);
-          if (e.type === "result") {
-            const completed = e.result;
-            if (interpretationCall) {
-              completed.trace = completed.trace.map((stage) =>
-                stage.stage === "Request understanding"
-                  ? {
-                      ...stage,
-                      inputs: {
-                        ...stage.inputs,
-                        assistance: "Reviewed Gemini draft",
-                      },
-                      outputs: {
-                        ...stage.outputs,
-                        geminiCall: interpretationCall,
-                      },
-                    }
-                  : stage,
-              );
-            }
-            save(completed);
-            notify(
-              completed.evaluation.verified
-                ? "Campaign plan verified"
-                : "Campaign plan requires review",
-            );
-            setShow(true);
-            complete = true;
-          }
-        }
-        if (done) break;
-      }
-      if (!complete)
-        throw new Error("Execution stream ended before a plan arrived.");
+      const result = await consumeCampaign(res, (event) =>
+        setTrace((previous) =>
+          mergeTrace(previous, attachAssistance(event, draftAssistance)),
+        ),
+      );
+      save({
+        ...result,
+        trace: result.trace.map((row) =>
+          attachAssistance(row, draftAssistance),
+        ),
+      });
+      setRunStatus({ phase: "completed" });
+      notify(
+        result.evaluation.verified
+          ? "Campaign plan verified"
+          : "Campaign plan requires review",
+      );
+      setShow(true);
     } catch (e) {
-      setError(errText(e));
+      const message = errText(e);
+      setError(message);
+      setRunStatus({ phase: "failed", error: message });
     } finally {
       setBusy("");
     }
@@ -196,9 +175,11 @@ export default function Studio() {
                 {notes && <p className="notice">{notes}</p>}
                 <CampaignForm value={draft} onChange={setDraft} />
                 <div className="actions run-btn">
-                  <Button disabled={!!busy}>
+                  <Button disabled={!!busy || runStatus.phase === "running"}>
                     <Play size={15} />
-                    {busy === "run" ? "Running engine…" : "Run campaign"}
+                    {runStatus.phase === "running"
+                      ? "Running engine…"
+                      : "Run campaign"}
                   </Button>
                   {show && active && (
                     <Button variant="outline" asChild>
@@ -236,6 +217,9 @@ export default function Studio() {
           <section className="panel">
             <div className="panel-head">
               <h2>Execution activity</h2>
+              <Link href="/workspace/workflow" className="text-link">
+                Open Observatory <ArrowRight size={14} />
+              </Link>
             </div>
             <div className="panel-pad" aria-live="polite">
               {trace.length ? (

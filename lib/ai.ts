@@ -1,4 +1,7 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
+import { estimateAiCost } from "./ai-pricing";
+import type { AICall } from "./execution-observability";
 import { GoogleGenAI, type Part } from "@google/genai";
 import { z } from "zod";
 import { HttpError } from "./http";
@@ -6,6 +9,7 @@ import { creativeInput, creativeOutput } from "./ai-schema";
 import { prepareCreativeImage } from "./creative-image";
 import { normalizeInterpretation, quotedInterpretation } from "./quoted-input";
 async function generate<T extends z.ZodTypeAny>(
+  operation: NonNullable<AICall["operation"]>,
   task: string,
   parts: Part[],
   schema: T,
@@ -19,6 +23,31 @@ async function generate<T extends z.ZodTypeAny>(
   const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
   const started = new Date().toISOString(),
     t = performance.now();
+  const id = randomUUID();
+  let usage = {
+    inputTokens: null as number | null,
+    outputTokens: null as number | null,
+    thinkingTokens: null as number | null,
+    cachedInputTokens: null as number | null,
+    totalTokens: null as number | null,
+  };
+  function receipt(status: AICall["status"], error: string | null): AICall {
+    return {
+      id,
+      operation,
+      model,
+      started,
+      finished: new Date().toISOString(),
+      duration: Number((performance.now() - t).toFixed(3)),
+      status,
+      error,
+      inputTokens: usage.inputTokens,
+      outputTokens: usage.outputTokens,
+      thinkingTokens: usage.thinkingTokens,
+      cachedInputTokens: usage.cachedInputTokens,
+      estimate: estimateAiCost(model, usage, process.env.GEMINI_PRICING_JSON),
+    };
+  }
   const abort = new AbortController(),
     timer = setTimeout(() => abort.abort(), 20000);
   try {
@@ -37,23 +66,23 @@ async function generate<T extends z.ZodTypeAny>(
           task,
       },
     });
-    const result = schema.parse(JSON.parse(res.text || ""));
-    return {
-      result,
-      call: {
-        model,
-        started,
-        duration: Math.round(performance.now() - t),
-        inputTokens: res.usageMetadata?.promptTokenCount ?? null,
-        outputTokens: res.usageMetadata?.candidatesTokenCount ?? null,
-      },
+    usage = {
+      inputTokens: res.usageMetadata?.promptTokenCount ?? null,
+      outputTokens: res.usageMetadata?.candidatesTokenCount ?? null,
+      thinkingTokens: res.usageMetadata?.thoughtsTokenCount ?? null,
+      cachedInputTokens: res.usageMetadata?.cachedContentTokenCount ?? null,
+      totalTokens: res.usageMetadata?.totalTokenCount ?? null,
     };
+    const result = schema.parse(JSON.parse(res.text || ""));
+    return { result, call: receipt("Completed", null) };
   } catch {
+    const message = abort.signal.aborted
+      ? "Gemini timed out. Use structured configuration."
+      : "Gemini returned no valid response. Review the input or use structured configuration.";
     throw new HttpError(
       abort.signal.aborted ? 504 : 502,
-      abort.signal.aborted
-        ? "Gemini timed out. Use structured configuration."
-        : "Gemini returned no valid response. Review the input or use structured configuration.",
+      message,
+      receipt("Failed", message),
     );
   } finally {
     clearTimeout(timer);
@@ -61,6 +90,7 @@ async function generate<T extends z.ZodTypeAny>(
 }
 export async function understand(text: string) {
   const response = await generate(
+    "Brief interpretation",
     "Extract only explicit campaign fields. Optional name, objective (Conversions, Clicks, Revenue), currency (USD, EUR, GBP, INR), audience, start/end (YYYY-MM-DD) and asOf (zoned ISO timestamp). For budget, maxCPA, minROAS and rules[].min/max COPY the exact numeric text from the brief as a JSON string, including separators, decimals and any scale suffix (k, m, thousand, million, lakh, crore). Exclude currency symbols. Never calculate or convert units. Omit ambiguous or missing fields. Each rule names channel (Paid search, Paid social, Display, Email, Video) and optional min/max. Required notes string lists missing or ambiguous details.",
     [{ text }],
     quotedInterpretation,
@@ -71,10 +101,13 @@ export async function understand(text: string) {
       result: normalizeInterpretation(response.result, text),
     };
   } catch {
-    throw new HttpError(
-      502,
-      "The numerical fields could not be matched to the brief. Review the amounts in structured configuration.",
-    );
+    const message =
+      "The numerical fields could not be matched to the brief. Review the amounts in structured configuration.";
+    throw new HttpError(502, message, {
+      ...response.call,
+      status: "Failed",
+      error: message,
+    });
   }
 }
 export async function analyze(input: z.infer<typeof creativeInput>) {
@@ -94,6 +127,7 @@ export async function analyze(input: z.infer<typeof creativeInput>) {
   if (a) parts.push({ text: "Variant A" }, a);
   if (b) parts.push({ text: "Variant B" }, b);
   const response = await generate(
+    "Creative analysis",
     "Review visible advertising creative and supplied contextual notes. Return only JSON with visualMessaging, readability, callToAction, audienceRelevance, brandConsistency, comparison. Each field is one concise qualitative observation. Use null for audienceRelevance without supplied audience, brandConsistency without a supplied brand reference, and comparison without two images. If a visual dimension cannot be observed with the supplied material, state the limitation. Compare messaging, composition and legibility. Paraphrase visible copy without numbers, percentages or scores. Never infer results, performance, statistical significance, a winning variant or return on investment.",
     parts,
     creativeOutput,

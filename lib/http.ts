@@ -1,9 +1,11 @@
 import { z } from "zod";
 import { DomainError } from "./engine";
+import type { AICall } from "./execution-observability";
 export class HttpError extends Error {
   constructor(
     public status: number,
     message: string,
+    public call?: AICall,
   ) {
     super(message);
   }
@@ -60,7 +62,10 @@ export function failure(e: unknown) {
         ? e.message
         : "Request could not be completed";
   return Response.json(
-    { error: { status, message } },
+    {
+      error: { status, message },
+      ...(e instanceof HttpError && e.call ? { call: e.call } : {}),
+    },
     { status, headers: { "Cache-Control": "no-store" } },
   );
 }

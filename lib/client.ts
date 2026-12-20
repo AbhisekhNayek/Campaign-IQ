@@ -1,11 +1,20 @@
 import { Result } from "./model";
-export async function post<T>(path: string, data: unknown): Promise<T> {
+import { aiCallSchema, type AICall } from "./execution-observability";
+export async function post<T>(
+  path: string,
+  data: unknown,
+  onAiCall?: (call: AICall) => void,
+): Promise<T> {
   const res = await fetch("/api/" + path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
   });
   const json = await res.json();
+  if (onAiCall) {
+    const call = aiCallSchema.safeParse(json.call);
+    if (call.success) onAiCall(call.data);
+  }
   if (!res.ok) throw new Error(json.error?.message || "Request failed");
   return json as T;
 }

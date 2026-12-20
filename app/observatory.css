@@ -1,0 +1,379 @@
+.observatory-stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.observatory-summary .stats {
+  gap: 0;
+}
+.observatory-summary .stat {
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  border-radius: 0;
+  box-shadow: none;
+}
+.observatory-summary .stat:nth-child(4n) {
+  border-right: 0;
+}
+.observatory-stats .stat strong {
+  font-size: clamp(15px, 1.7vw, 25px);
+  font-variant-numeric: tabular-nums;
+}
+.observatory-run-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  padding: 12px 16px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.observatory-run-meta code {
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+.observatory-diagram .panel-head p {
+  margin-top: 4px;
+  font-size: 12px;
+}
+.observatory-canvas {
+  height: 500px;
+  background: var(--bg);
+  isolation: isolate;
+}
+.observatory-canvas .react-flow__controls {
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+.observatory-canvas .react-flow__controls button {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.observatory-canvas .react-flow__controls button:hover {
+  background: var(--hover);
+}
+.observatory-canvas .react-flow__minimap {
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface);
+}
+.observatory-canvas .react-flow__attribution {
+  background: var(--surface);
+}
+.observatory-node {
+  width: 215px;
+  position: relative;
+}
+.observatory-node > button {
+  width: 100%;
+  min-height: 103px;
+  padding: 11px 13px;
+  text-align: left;
+  border: 1px solid var(--line);
+  display: grid;
+  gap: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 4px;
+  box-shadow: var(--shadow);
+}
+.observatory-node > button:hover {
+  border-color: var(--muted);
+}
+.observatory-node > button[aria-pressed="true"] {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink);
+  background: var(--sub);
+}
+.observatory-node > button:focus-visible {
+  outline-offset: 3px;
+}
+.observatory-node strong {
+  font-size: 14px;
+  line-height: 1.32;
+  letter-spacing: -0.025em;
+}
+.observatory-node-top,
+.observatory-node-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.observatory-node-meta {
+  font-size: 11px;
+  font-weight: 550;
+  color: var(--muted);
+}
+.observatory-node .react-flow__handle {
+  background: var(--surface);
+  border: 1px solid var(--muted);
+  width: 6px;
+  height: 6px;
+  pointer-events: none;
+}
+.observatory-node[data-status="Failed"] > button {
+  border: 2px solid var(--ink);
+}
+.observatory-node[data-status="Failed"] .observatory-node-meta,
+.observatory-node[data-status="Running"] .observatory-node-meta {
+  color: var(--ink);
+  font-weight: 650;
+}
+.observatory-node[data-status="Skipped"] > button,
+.ai-node > button {
+  border-style: dashed;
+}
+.ai-node > button {
+  min-height: 101px;
+}
+.monitor-node {
+  width: 1040px;
+}
+.monitor-node > button {
+  min-height: 64px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  background: var(--sub);
+}
+.monitor-node > button > small {
+  margin-left: auto;
+}
+.monitor-node .observatory-node-meta {
+  padding: 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+.observatory-legend {
+  display: flex;
+  gap: 12px 24px;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+  color: var(--muted);
+}
+.observatory-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.observatory-legend i {
+  width: 17px;
+  border-top: 1px solid var(--muted);
+}
+.observatory-legend span:nth-child(2) i {
+  border-top-style: dashed;
+}
+.observatory-legend span:nth-child(3) i {
+  border-top-style: dotted;
+}
+.observatory-fullscreen {
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  background: var(--surface);
+  color: var(--ink);
+}
+.observatory-fullscreen::backdrop {
+  background: #0009;
+}
+.observatory-fullscreen .observatory-canvas {
+  height: calc(100dvh - 111px);
+}
+.observatory-stage-index {
+  display: none;
+}
+.observatory-detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+.observatory-timeline ol {
+  display: grid;
+  gap: 4px;
+}
+.timeline-axis {
+  margin: 0 100px 8px 42%;
+  display: flex;
+  justify-content: space-between;
+  gap: 5px;
+  color: var(--muted);
+  font: 10px var(--mono);
+}
+.observatory-timeline li button {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1.2fr) minmax(50px, 1.5fr) 80px;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  border-radius: 4px;
+  padding: 7px 5px;
+  min-height: 39px;
+  font-size: 11px;
+}
+.observatory-timeline li button:hover,
+.observatory-timeline li button[aria-pressed="true"] {
+  background: var(--sub);
+}
+.timeline-stage {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+}
+.timeline-duration {
+  display: grid;
+  justify-items: end;
+  text-align: right;
+}
+.timeline-duration small {
+  font: 10px var(--mono);
+}
+.timeline-track {
+  height: 8px;
+  display: block;
+  position: relative;
+  border-radius: 2px;
+  background: var(--hover);
+}
+.timeline-track i {
+  position: absolute;
+  inset: 0 auto 0;
+  max-width: 100%;
+  min-width: 2px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+.timeline-track i[data-status="Running"] {
+  background: var(--muted);
+}
+.timeline-track i[data-status="Failed"] {
+  border: 1px solid var(--ink);
+  background: transparent;
+}
+.inspect-section {
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 10px;
+  min-width: 0;
+}
+.inspect-section h4,
+.inspect-section summary {
+  font-size: 12px;
+  font-weight: 620;
+}
+.inspect-section dl {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+.inspect-section dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 10px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+}
+.inspect-section dl > div:last-child {
+  border-bottom: 0;
+}
+.inspect-section dt {
+  color: var(--muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.inspect-section dd {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  min-width: 0;
+}
+.inspect-section dd code {
+  display: block;
+  white-space: pre-wrap;
+  max-height: 164px;
+  overflow: auto;
+  font-size: 11px;
+}
+.evidence-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-height: 135px;
+  overflow: auto;
+  margin-top: 8px;
+}
+.evidence-chips li {
+  padding: 3px 5px;
+  background: var(--sub);
+  color: var(--muted);
+  border-radius: 3px;
+  font: 10px var(--mono);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1000px) {
+  .observatory-detail-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 700px) {
+  .observatory-diagram > .observatory-canvas {
+    display: none;
+  }
+  .observatory-stage-index {
+    display: grid;
+    padding: 8px;
+    gap: 3px;
+  }
+  .observatory-stage-index button {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    min-height: 36px;
+    padding: 7px;
+    text-align: left;
+    font-size: 12px;
+    border-radius: 4px;
+  }
+  .observatory-stage-index button[aria-pressed="true"] {
+    background: var(--sub);
+    font-weight: 650;
+  }
+  .observatory-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .observatory-summary .stat:nth-child(even) {
+    border-right: 0;
+  }
+  .observatory-canvas .react-flow__minimap {
+    transform: scale(0.68);
+    transform-origin: bottom right;
+  }
+  .timeline-axis {
+    margin-left: 40%;
+    margin-right: 72px;
+  }
+  .observatory-timeline li button {
+    grid-template-columns: minmax(0, 1fr) minmax(46px, 0.8fr) 64px;
+    gap: 5px;
+  }
+  .timeline-stage {
+    display: block;
+  }
+  .timeline-stage .micro {
+    display: block;
+  }
+  .inspect-section dl > div {
+    grid-template-columns: 1fr;
+    gap: 3px;
+  }
+}

@@ -9,6 +9,12 @@
 - [x] Ground interpreted amounts in text and convert currency using deterministic TypeScript.
 - [x] Keep verification reports attached to their selected campaign. Apply eligibility checks consistently in import review and isolate scenario failures.
 
+## Completed in the Execution Observatory
+
+- [x] Visualize the eight-stage decision path, optional Gemini assistance and cross-stage monitoring in React Flow.
+- [x] Inspect active and archived execution timelines, measured durations, evidence counts and evaluator checks.
+- [x] Track interpretation and creative requests in the session. Support source-linked cost estimates for configured Gemini models.
+
 ## Pending, in priority order
 
 1. **P0 for a shared deployment — authenticated access and quotas.** Establish operator or tenant identity, check access on every execution and apply per-identity request, concurrent-run and Gemini spend limits. Acceptance tests should cover unauthenticated access, cross-tenant isolation and quota exhaustion. Until then, run the competition demonstration locally or behind private access controls.

@@ -1,6 +1,7 @@
 import { body, failure } from "@/lib/http";
 import { runSchema } from "@/lib/model";
 import { runCampaign } from "@/lib/pipeline";
+import type { ExecutionEvent } from "@/lib/execution-observability";
 export async function POST(req: Request) {
   try {
     const input = await body(req, runSchema);
@@ -8,7 +9,7 @@ export async function POST(req: Request) {
       return Response.json(await runCampaign(input));
     const stream = new ReadableStream({
       async start(controller) {
-        const send = (data: unknown) =>
+        const send = (data: ExecutionEvent) =>
           controller.enqueue(
             new TextEncoder().encode(JSON.stringify(data) + "\n"),
           );
