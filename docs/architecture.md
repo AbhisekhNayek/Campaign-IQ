@@ -1,31 +1,69 @@
-# System architecture
+# Architecture
 
-CampaignIQ runs one Next.js application. React clients hold draft configuration and transient evidence. App Router route handlers validate request bodies then invoke stateless TypeScript services. Each run carries the full evidence snapshot, preserving reproducibility without server session storage.
+CampaignIQ runs as one Next.js App Router application. The workspace owns drafts and imported evidence in browser memory. Route handlers accept a request and its evidence snapshot, then call bounded, stateless TypeScript services. There is no separate backend or server-side campaign database.
 
 ```mermaid
-flowchart LR
-  A[Marketing request] --> B[Request understanding] --> C[Evidence retrieval] --> D[Temporal validation] --> E[Reasoning engine] --> F[Campaign decision] --> G[Independent evaluator] --> H[Final plan]
-  AI[Gemini semantic assistance] -. reviewed typed draft .-> B
-  A -.-> T[Stage monitoring]
-  E -.-> T
-  G -.-> T
-  H -.-> T
+flowchart TD
+    subgraph Client["React workspace or public demo"]
+        Input["Structured campaign fields"]
+        Brief["Optional brief or creative"]
+        View["Campaign plan and Execution Observatory"]
+    end
+    Brief --> AI["Server-side Gemini adapter"]
+    AI -. editable draft fields .-> Input
+    AI -. qualitative feedback .-> View
+    Input --> API["App Router access and Zod validation"]
+    API --> Source["Resolve the submitted snapshot or public fixture"]
+    Source --> Time["Apply as-of eligibility"]
+    Time --> Solve["Deterministic TypeScript optimizer"]
+    Solve --> Verify["Independent evaluator"]
+    Verify --> Release["Release a verified plan"]
+    Verify --> Fail["Return a structured failure"]
+    Release --> View
+    Fail --> View
+    Solve -. observed stage events .-> View
 ```
 
-## Components
+## Execution pipeline
 
-- `lib/model.ts` defines Zod input contracts and domain types. The HTTP boundary rejects unknown keys, invalid calendars, negative amounts and malformed records.
-- `lib/engine.ts` filters evidence, aggregates metrics, applies constraints and solves the bounded allocation for a maximum outcome or minimum cost. Observed spend limits the projected scale unless the request provides an explicit justification.
-- `lib/evaluator.ts` independently rebuilds eligible source sets, metrics, channel bounds, total spend and model consistency. A failed or insufficient-evidence gate prevents the verified label. Synthetic-origin warnings and skipped optional limits remain visible.
-- `lib/pipeline.ts` emits actual stage transitions with timestamps, elapsed milliseconds, execution ID, evidence IDs, dataset fingerprint and engine version. Stage details contain structured data and validation outcomes.
-- `lib/ai.ts` sends language and creative requests to Gemini. Interpretation produces a Zod-validated field patch that users review before execution. Image analysis accepts bounded PNG/JPEG input. Qualitative answers never enter the allocation calculation. The SDK timeout and abort signal bound waiting time. Successful calls expose model, duration and reported token counts. No pricing is configured and no AI cost is estimated.
-- `components/workspace/state.tsx` owns the single-user session and device preferences. Only built-in dataset decisions can enter versioned history. Imported datasets and associated plans are session-only.
+| Stage | Responsibility |
+| --- | --- |
+| **Marketing request** | Record the structured request, currency and budget at the run boundary. |
+| **Request understanding** | Validate and normalize fields, objectives, channel limits and optional performance thresholds. |
+| **Evidence retrieval** | Bind the supplied evidence snapshot to the execution. Public demo commands resolve a bundled fixture server-side. |
+| **Temporal validation** | Compare UTC decision and publication instants. Record exclusions before eligible performance data enter the optimizer. |
+| **Reasoning engine** | Pool historical metrics and solve the bounded linear allocation in minor units. |
+| **Campaign decision** | Assemble the proposed plan, evidence references and applicable channel-order baseline. |
+| **Independent evaluator** | Rebuild source eligibility and check metrics, bounds, conservation, objective and model efficiency. |
+| **Final campaign plan** | Release the verified result and fingerprint, or record a verification failure. |
 
-The simulator compares only compatible outcome units, with each scenario running the deterministic pipeline. Temporal Time Machine keeps request constraints fixed while changing only the evidence cutoff. The Decision Integrity Lab applies educational edits to cloned requests, evidence and plans, then calls the same evaluator endpoint without saving those copies.
+Campaign Studio and the Execution Observatory consume the same NDJSON stage events. A trace includes the execution ID, stage status, UTC start and end timestamps, monotonic offsets, measured durations, evidence IDs and structured validation results. Failed executions retain blocked stages. The dashboard can show active executions and archived traces. [Stream contract](api.md#streaming-and-failures)
 
-The reproducibility record hashes normalized request fields, the evidence fingerprint, engine version, optimization settings and deterministic primary and alternative plans. Timestamps of execution, trace state and Gemini commentary stay outside the output hash. Decision replay computes fresh values and verifies the saved plan payload against its output hash. These digests support comparison of content and do not authenticate its author. Legacy results without a reproducibility record can create a baseline by rerunning in Campaign Studio.
+## Gemini and the numerical boundary
 
-The Execution Observatory reads the same NDJSON stage events as Campaign Studio. It orders stages by pipeline position, preserves blocked and failed stages, and distinguishes a running workspace execution from archived decisions. The React Flow diagram and timeline share one inspector. Stage data exposes observed rates and their units, policy bounds, provenance references and verification outcomes. Gemini receipts contain operational metadata and usage counts without private model reasoning. [React Flow accessibility](https://reactflow.dev/learn/advanced-use/accessibility)
+| Gemini adapter | Deterministic TypeScript |
+| --- | --- |
+| Extract editable brief fields and preserve numeric text for server normalization. | Convert validated amounts to minor units and validate the final structured request. |
+| Produce qualitative image and creative comparisons from bounded uploads. | Enforce timestamp eligibility, provenance, currency and channel constraints. |
+| Record model, latency and provider-reported usage when available. | Aggregate observed metrics, allocate budget, evaluate the plan and fingerprint its output. |
 
-The landing preview computes the bundled example on the server using the pure engine and independent evaluator, then passes summaries to the interactive controls. Workspace counts reflect actual completed executions. Request IDs, durations and creation timestamps vary by execution. Allocation output is deterministic for a fixed normalized request, dataset and engine version. The public demo sends only fixture commands and caches at most three synthetic baselines in each process. Private requests and their results stay out of that cache.
+Provider calls have a deadline and schema-checked replies. Pricing estimates are optional, require configured rates, and use supported reported token categories. Creative analysis stays outside the performance ledger. A structured campaign can execute with Gemini disabled.
 
+## Modules and trust boundaries
+
+| Module | Role |
+| --- | --- |
+| [Domain contracts](../lib/model.ts) and [HTTP decoding](../lib/http.ts) | Zod schemas, bounded UTF-8 JSON input and structured failures. |
+| [Access and quotas](../lib/api-access.ts) | Workspace access modes, browser origin checks, and process-level request and concurrency limits. |
+| [Engine](../lib/engine.ts) and [fraction helpers](../lib/optimization.ts) | Historical rates, business constraints and exact allocation comparisons. |
+| [Evaluator](../lib/evaluator.ts) | Independent reconstruction and release checks. |
+| [Pipeline](../lib/pipeline.ts) and [stream adapter](../lib/stream-response.ts) | Stage transitions and terminal API results. |
+| [Gemini adapter](../lib/ai.ts) and [image preparation](../lib/creative-image.ts) | Server-held credentials, parsing, bounded image decoding, and qualitative use. |
+| [Public demo API](../app/api/demo/route.ts) | Fixed synthetic cases and a process-local cache of at most three public baselines. Live runs execute afresh. |
+| [Workspace state](../components/workspace/state.tsx) | Session drafts, imports, execution state, and opt-in browser history for bundled-ledger decisions. |
+
+Production defaults to the public fixture API. Workspace routes accept arbitrary evidence in local mode or through a private authentication gateway. Private requests and results stay outside the demo cache. API responses use `Cache-Control: private, no-store`. [Deployment and data handling](deployment.md)
+
+## Reproducibility
+
+The decision fingerprint covers normalized request fields, the evidence digest, engine version, optimization configuration, and the deterministic plan and baseline. Execution IDs, timing and AI commentary stay outside the output digest. Replay runs the resolved evidence and request again and checks both the newly computed fingerprint and the supplied original plan. Digests support content comparison. Author identity and source authenticity require separate controls. [Replay API](api.md#planning-and-evaluation)

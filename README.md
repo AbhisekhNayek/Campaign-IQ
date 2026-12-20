@@ -1,78 +1,178 @@
-# CampaignIQ
+<p align="center">
+  <img src="assets/campaigniq-banner.svg" alt="CampaignIQ — Marketing intelligence, grounded in evidence" width="100%">
+</p>
 
-CampaignIQ turns a marketing brief or structured request into a constrained budget allocation. Each plan includes its source records, independent numerical checks, a feasible reference allocation and a stage-by-stage execution trace.
+<p align="center">
+  <a href="package.json"><img src="https://img.shields.io/badge/Next.js-15-171717?logo=nextdotjs&amp;logoColor=white" alt="Next.js 15"></a>
+  <a href="tsconfig.json"><img src="https://img.shields.io/badge/TypeScript-5.8-3178C6?logo=typescript&amp;logoColor=white" alt="TypeScript 5.8"></a>
+  <a href="package.json"><img src="https://img.shields.io/badge/React-19-20232A?logo=react&amp;logoColor=61DAFB" alt="React 19"></a>
+  <a href="docs/architecture.md#gemini-and-the-numerical-boundary"><img src="https://img.shields.io/badge/Gemini-optional-454545?logo=googlegemini&amp;logoColor=white" alt="Optional Gemini integration"></a>
+</p>
 
-## Local development
+<p align="center">
+  <a href="#try-the-demo">Try the demo</a> ·
+  <a href="#how-it-works">Architecture</a> ·
+  <a href="#getting-started">Getting started</a> ·
+  <a href="docs/quality-report.md">Quality report</a> ·
+  <a href="docs/codex-development.md">Built with Codex</a>
+</p>
 
-Use Node.js 22 and npm. In the project directory run:
+**CampaignIQ turns a marketing brief into an evidence-backed budget decision.** It reconstructs which reports were available at the decision cutoff, solves the allocation in integer currency units, and checks the plan independently before releasing it. Each recommendation comes with the sources and calculations that support it.
+
+Built with Codex for the **GeeksforGeeks Build with Codex competition**.
+
+<img src="assets/screenshots/dashboard.png" alt="CampaignIQ Overview with verified synthetic campaign totals, allocated budget by channel, and comparison charts" width="100%">
+
+*The workspace after a verified run using the bundled synthetic USD ledger.*
+
+## Why CampaignIQ
+
+A marketing team may have a budget, a target and several reports that cover different dates or use different attribution assumptions. A recommendation needs to explain which numbers were available when the decision was made, what constraints the allocation satisfies and how someone else can check it.
+
+CampaignIQ combines a dated evidence snapshot, a constrained optimizer and a separate evaluator. Gemini can help interpret a brief or review creative. The TypeScript engine owns eligibility, metrics, allocation and projections.
+
+| Capability | What to try |
+| --- | --- |
+| **Temporal Time Machine** | Compare two cutoffs to see which reports become available and how that changes the plan. |
+| **Decision Integrity Lab** | Alter a copy of a verified plan and see which independent checks catch it. |
+| **Scenario Simulator** | Compare two to five budgets or constraints against the same evidence snapshot. |
+| **Execution Observatory** | Inspect the actual stage events, elapsed times, evidence references, and validation results in React Flow. |
+| **Decision Fingerprint** | Replay a normalized request and compare the inputs, evidence, engine version, configuration, and numerical output. |
+| **Creative Intelligence** | Ask Gemini for qualitative feedback on bounded PNG or JPEG assets, including side-by-side creative observations. |
+
+## Try the demo
+
+Start the app and choose **Try Live Demo** or open [localhost:3000/demo](http://localhost:3000/demo). The guided tour works with Gemini disabled.
+
+| Synthetic case | What happens |
+| --- | --- |
+| **Growth Campaign** | Allocate ₹100,000 across Google Ads, Meta Ads, Email, and Display. The bundled case projects 621.92 conversions under the model. |
+| **Temporal Safety** | Move the cutoff past the publication of two late reports. Display goes from ₹8,000 to ₹20,000 in the synthetic comparison. |
+| **Decision Integrity** | Put the verified plan through the evaluator again after changing a temporary copy. |
+
+The tour covers the request, evidence, execution, allocation, verification, scenario comparison, and temporal analysis. Skip or restart it at any point. Export a verification report as JSON or print the campaign plan. [Three-minute demo guide](docs/demo-guide.md)
+
+## How it works
+
+One Next.js App Router application delivers the UI and APIs. Zod validates the request and evidence at the boundary. A campaign run streams stage events via newline-delimited JSON, and the release gate returns a plan after independent verification.
+
+```mermaid
+flowchart LR
+    Request[Marketing request] --> Understand[Request understanding]
+    Understand --> Evidence[Evidence retrieval] --> Time[Temporal validation]
+    Time --> Engine[TypeScript optimizer] --> Decision[Campaign decision]
+    Decision --> Check[Independent evaluator] --> Plan[Verified plan]
+    Gemini[Optional Gemini] -. reviewed brief fields .-> Understand
+    Creative[Qualitative creative review] -.-> Gemini
+    Engine -. stage events .-> Monitor[Execution Observatory]
+    Check -. validation results .-> Monitor
+```
+
+**Temporal safety.** A report must describe a period no later than the cutoff and have a defensible publication timestamp at or before that instant. Currency, audience, channel eligibility, and performance thresholds narrow the usable evidence further.
+
+**Optimization.** The engine pools observations into per-channel outcome rates and enforces spending floors, caps and total budget. It ranks exact rational rates using BigInt arithmetic. Filling the best available capacity yields an integer optimum under the documented bounded linear model. The same frontier supports minimum-cost planning for an outcome target. [Reasoning engine and assumptions](docs/reasoning-engine.md)
+
+**Independent evaluation.** The evaluator reconstructs eligibility, rates, spend, bounds and projections from the supplied evidence. It checks for a beneficial transfer between channels and, for minimum cost, whether spending one unit less could still reach the target. Failed and insufficient-evidence checks block release. [Evaluator checks](docs/evaluator.md)
+
+<img src="assets/screenshots/agent-workflow.png" alt="Agent Workflow displaying eight completed execution stages, the optional Gemini path, and the React Flow minimap" width="100%">
+
+*The Execution Observatory in fullscreen after a verified run.*
+
+<details>
+<summary>More workspace screenshots</summary>
+
+**Campaign Studio**
+
+![Campaign Studio showing a verified decision and the allocation for each channel](assets/screenshots/campaign-studio.png)
+
+**Scenario Simulator**
+
+![Scenario Simulator comparing two verified plans and their changes in spend, outcome, and cost](assets/screenshots/scenario-simulator.png)
+
+**Independent Evaluator**
+
+![Independent Evaluator showing check statuses and expected and actual values for a synthetic plan](assets/screenshots/independent-evaluator.png)
+
+**Live demo**
+
+![Public Growth Campaign demo showing the seven-step tour and the verified allocation for the synthetic INR ledger](assets/screenshots/live-demo.png)
+
+</details>
+
+All product screenshots are Chromium captures of the running application using synthetic fixtures.
+
+## Getting started
+
+Use Node.js 22 and npm. From the repository root run:
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open http://localhost:3000. Choose **Try Live Demo** for the guided synthetic cases or open Campaign Studio for the editable workspace. The workspace starts with synthetic USD evidence and a June 30, 2026 cutoff. Overview fills after the first decision.
+Open [localhost:3000](http://localhost:3000). Choose **Launch workspace → Campaign Studio → Run campaign** to populate the dashboard, or start with **Try Live Demo**.
 
-To enable Gemini in PowerShell, run `Copy-Item .env.example .env.local`, set `GEMINI_API_KEY` in the new file and restart Next.js. `GEMINI_MODEL` selects an SDK-compatible text/image model. The key stays on the server. Leave it empty for fully deterministic structured execution. An interpreted brief is an editable draft. Review retained defaults and inferred fields before running it.
+Copy [the environment template](.env.example) to `.env.local` when you need optional integrations or deployment settings.
 
-Set `CAMPAIGNIQ_GITHUB_URL` to the repository’s HTTPS GitHub URL before building to show it in the public navigation and footer.
-
-## Workspace
-
-| Page | Function |
+| Variable | Purpose |
 | --- | --- |
-| Overview | Currency-specific budget totals, channel distributions, decision history and execution activity |
-| Campaign Studio | Structured or natural-language requests, evidence selection, execution and seven result views |
-| Campaign History | Search, filter, sort, reopen, duplicate, delete and export |
-| Scenario Simulator | Compare two to five configurations against the same evidence |
-| Evidence Explorer | Search records, inspect provenance, import JSON/CSV and analyze creative or A/B observations |
-| Agent Workflow | Inspect the eight-stage pipeline, assistance branch and monitoring events |
-| Independent Evaluator | Recompute checks and export expected and actual values |
-| Temporal Time Machine | Compare eligibility, allocations and verification across two cutoffs |
-| Decision Integrity Lab | Verify deliberate alterations to a temporary copy of a plan |
-| Settings | Theme, default currency, integration configuration status and local history preferences |
+| `GEMINI_API_KEY` | Server-only credential for brief interpretation and creative review. |
+| `GEMINI_MODEL`, `GEMINI_PRICING_JSON` | Optional model and source-linked token rates for cost estimates. |
+| `CAMPAIGNIQ_ACCESS_MODE` | `local` for development or a loopback workspace, `demo` for public fixtures, or `private` behind an authenticated gateway. Production defaults to `demo`. |
+| `CAMPAIGNIQ_WORKSPACE_TOKEN`, `CAMPAIGNIQ_ORIGIN` | Private gateway credential and browser-facing origin when ingress rewrites the host. |
+| `CAMPAIGNIQ_GITHUB_URL` | Optional HTTPS GitHub repository link for the landing page. |
 
-Press `Ctrl+K` or `⌘K` to search workspace pages and actions. In the desktop workspace, `Ctrl+Shift+B` or `⌘⇧B` toggles the sidebar.
+The public demo starts with `npm run build` and `npm start`. For a local production workspace, set `CAMPAIGNIQ_ACCESS_MODE=local` and run `npm start -- --hostname 127.0.0.1`. [Deployment instructions](docs/deployment.md)
 
-Export full plans, allocations, verification reports and traces from the result view. Print uses a compact campaign summary. Exported plans may contain all selected source data.
+## Stack and source map
 
-## Project structure
+Next.js 15, React 19, TypeScript and Zod provide the application and domain contracts. React Flow renders the execution graph, Recharts loads on demand for the dashboard, Papa Parse handles CSV evidence, and Sharp normalizes creative images. Optional Gemini calls go through the server-side Google Gen AI SDK.
 
 ```text
-app/                   App Router pages, layout, theme and styles
-  api/                 Stateless JSON and NDJSON route handlers
-  workspace/           Workspace page entries
-components/            Public preview, engine figure and identity
-  ui/                  shadcn-style Radix/CVA Button
-  workspace/           Forms, charts, workflow, verification and local state
-lib/                   Schemas, pure engine, evaluator, pipeline, imports and Gemini
-tests/                 Metric, feasibility, evaluator, API and provider-failure tests
-e2e/                   Browser tests of normal user journeys
-docs/                  Architecture, mathematical model, evidence, APIs and deployment
+app/          App Router pages and HTTP route handlers
+components/   Landing, demo, and workspace UI
+lib/          Domain schemas, optimizer, evaluator, pipeline, and Gemini adapter
+tests/        Vitest unit and integration tests
+e2e/          Browser journeys against the production server
+assets/       CampaignIQ artwork and captured product screenshots
+docs/         Architecture, model, evaluator, API, demo, and quality notes
+.github/      Automated quality workflow
 ```
 
-## Quality checks
+Use [the API reference](docs/api.md) for the public fixture commands, workspace request shapes, and streaming response format. [System architecture](docs/architecture.md) traces how those contracts cross the UI, model, and release gate.
+
+## Verification
 
 ```sh
 npm run lint
-npm run typecheck
 npm test
 npm run build
+npm run typecheck
 npx playwright install chromium
 npm run test:e2e
+npm audit
 ```
 
-Playwright starts the production build on loopback port 3217. Close any existing listener on that port first.
+Playwright starts the production build on loopback port 3217. Local verification on 2026-12-20 passed ESLint, strict TypeScript, the production build, **125 Vitest tests** and **18 Playwright tests**. The lockfile audit reported **zero findings** in the production-readiness review. [Verification evidence and browser measurements](docs/quality-report.md)
 
-## Deployment
+[GitHub Actions](.github/workflows/quality.yml) runs these checks on pushes and pull requests. The public hosted status was unavailable during this review.
 
-Build with `npm ci` and `npm run build`. `npm start` defaults to the public synthetic demo. A local production workspace requires `CAMPAIGNIQ_ACCESS_MODE=local` and a loopback bind. An authenticated gateway can enable the private workspace. [Deployment guide](docs/deployment.md)
+<details>
+<summary>GitHub-hosted workflow status</summary>
 
-## Data and model boundaries
+[![Quality workflow status from GitHub](https://github.com/AbhisekhNayek/Campaign-IQ/actions/workflows/quality.yml/badge.svg)](https://github.com/AbhisekhNayek/Campaign-IQ/actions/workflows/quality.yml)
 
-Opt-in browser history can retain campaign configurations and decisions using the bundled synthetic dataset. It is specific to the browser profile and is stored without application-level encryption. Imported datasets and their decisions live in workspace session memory. Switching away from the workspace or reloading clears them.
+</details>
 
-The model assumes a constant historical outcome rate within user-entered bounds. Forecasts describe that assumption and do not establish causality, lift or statistical confidence. Only the supplied currency is used. No foreign-exchange conversion takes place.
+## Security and limits
 
-Read the [architecture](docs/architecture.md), [evidence schema](docs/evidence.md), [mathematical model](docs/reasoning.md) and [API reference](docs/api.md).
+- The public production surface accepts bounded fixture commands. Workspace APIs require local mode or a private gateway credential. Responses carrying campaign data are served with `Cache-Control: private, no-store`.
+- Imported evidence stays in workspace session memory. Opt-in device history can retain briefs and decisions made with the bundled ledger. Browser-profile users can read that unencrypted history, and exported reports may contain private campaign data.
+- Projections assume a stable linear response within the stated spending bounds. Source lineage supports an audit of the supplied data. Attribution overlap, saturation, causal lift and forecast calibration require additional evidence.
+- The application uses process-local quotas. Shared private deployment needs tenant identity, distributed limits and controlled storage. The local suite exercises Gemini failure paths with provider doubles. Live-provider acceptance remains on the roadmap.
 
+## Roadmap and development
+
+The next priorities are private deployment acceptance, tenant-aware evidence storage and quotas, a live Gemini acceptance run, and stronger evidence overlap and forecast validation. [Roadmap](docs/roadmap.md)
+
+The development record connects the human requirements to Codex-assisted implementation, debugging and executed checks, with references to the existing repository history. [Codex development notes](docs/codex-development.md)

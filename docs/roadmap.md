@@ -17,7 +17,7 @@
 
 ## Pending, in priority order
 
-1. **P0 for a shared deployment — authenticated access and quotas.** Establish operator or tenant identity, check access on every execution and apply per-identity request, concurrent-run and Gemini spend limits. Acceptance tests should cover unauthenticated access, cross-tenant isolation and quota exhaustion. Until then, run the competition demonstration locally or behind private access controls.
+1. **P0 for shared private deployment — identity and distributed quotas.** Validate authenticated gateway access, then add tenant authorization, per-identity limits, and Gemini spend controls. Acceptance tests should cover cross-tenant isolation and quota exhaustion across replicas. Public judging can use the fixture-only demo.
 2. **P1 — live Gemini acceptance run.** With authorized credentials and a non-sensitive fixture, check a brief with explicit currency, a creative image and an ambiguous request. Record the selected model, latency, token usage, user review and provider failure behavior.
 3. **P1 — immutable shared evidence and decision history.** Add tenant-scoped versioned evidence snapshots and retention controls once identities exist. Verify exact historical replay after replacing an active dataset. Keep explicit consent for persistence of imported material.
 4. **P2 — strengthen evidence quality.** Introduce source-specific coverage identifiers to detect overlapping reports, document attribution windows, and validate the linear response assumption on held-out observations.

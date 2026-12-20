@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="420" viewBox="0 0 1440 420" role="img" aria-labelledby="title description">
+  <title id="title">CampaignIQ</title>
+  <desc id="description">Marketing intelligence, grounded in evidence. Evidence enters a TypeScript optimizer and an independent verification gate.</desc>
+  <defs>
+    <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse">
+      <path d="M28 0H0v28" fill="none" stroke="#313331" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1440" height="420" rx="16" fill="#151615"/>
+  <path d="M827 1h596a16 16 0 0 1 16 16v386a16 16 0 0 1-16 16H827Z" fill="#1b1d1b"/>
+  <path d="M827 1h596a16 16 0 0 1 16 16v386a16 16 0 0 1-16 16H827Z" fill="url(#grid)"/>
+  <rect x="1" y="1" width="1438" height="418" rx="15" fill="none" stroke="#464946" stroke-width="2"/>
+  <path d="M827 1v418" stroke="#464946"/>
+  <g fill="#f7f8f6">
+    <g transform="translate(77 76) scale(1.35)">
+      <path d="M3 22 14 3h6L9 22zm8 5L23 6l3 5-9 16zm9 0 8-14 3 5-5 9z"/>
+    </g>
+    <text x="142" y="103" fill="#c2c6c1" font-family="Consolas, 'Courier New', monospace" font-size="18" letter-spacing="2">EVIDENCE-DRIVEN PLANNING</text>
+    <text x="74" y="218" font-family="Arial, Helvetica, sans-serif" font-size="96" font-weight="700" letter-spacing="-6">CampaignIQ</text>
+    <text x="80" y="279" fill="#e0e3de" font-family="Arial, Helvetica, sans-serif" font-size="34" letter-spacing="-.7">Marketing intelligence, grounded in evidence.</text>
+    <path d="M81 336h73" stroke="#858c85" stroke-width="2"/>
+    <text x="174" y="343" fill="#b6bcb5" font-family="Consolas, 'Courier New', monospace" font-size="17" letter-spacing=".6">GEEKSFORGEEKS · BUILD WITH CODEX</text>
+  </g>
+  <g transform="translate(873 54)">
+    <text x="0" y="0" fill="#c2c6c1" font-family="Consolas, 'Courier New', monospace" font-size="17" letter-spacing="2">FROM EVIDENCE TO DECISION</text>
+    <g stroke="#676d67" stroke-width="1.5">
+      <rect x="0" y="25" width="519" height="72" rx="7" fill="#202220"/>
+      <rect x="0" y="118" width="519" height="72" rx="7" fill="#202220"/>
+      <rect x="0" y="211" width="519" height="72" rx="7" fill="#292c29" stroke="#aeb5ae"/>
+      <path d="M37 98v18m-4-5 4 5 4-5m-4 80v18m-4-5 4 5 4-5" fill="none" stroke="#aeb5ae"/>
+    </g>
+    <g transform="translate(25 48)" fill="none" stroke="#f0f2ee" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <ellipse cx="12" cy="5" rx="10" ry="4"/>
+      <path d="M2 5v17c0 5.5 20 5.5 20 0V5M2 13c0 5.5 20 5.5 20 0"/>
+    </g>
+    <g transform="translate(25 142)" fill="none" stroke="#f0f2ee" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="4" y="4" width="17" height="17" rx="2"/>
+      <path d="M9 9h7v7H9zm1-9v4m5-4v4M10 21v4m5-4v4M0 10h4m-4 5h4m17-5h4m-4 5h4"/>
+    </g>
+    <g transform="translate(25 235)" fill="none" stroke="#f0f2ee" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 0 22 5v9c0 5-6 9-10 11-4-2-10-6-10-11V5zm-4 12 3 3 5-6"/>
+    </g>
+    <g fill="#f6f7f4" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="700">
+      <text x="72" y="56">Evidence snapshot</text>
+      <text x="72" y="149">TypeScript optimizer</text>
+      <text x="72" y="242">Independent evaluator</text>
+    </g>
+    <g fill="#b6bcb5" font-family="Arial, Helvetica, sans-serif" font-size="16">
+      <text x="72" y="78">Apply the decision cutoff</text>
+      <text x="72" y="171">Allocate constrained budget</text>
+      <text x="72" y="264">Recompute and verify the plan</text>
+    </g>
+  </g>
+</svg>
