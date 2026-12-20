@@ -1,14 +1,14 @@
 import { z } from "zod";
-import { body, failure } from "@/lib/http";
+import { body } from "@/lib/http";
+import { guarded } from "@/lib/api-access";
 import { understand } from "@/lib/ai";
 export async function POST(req: Request) {
-  try {
+  return guarded(req, "ai", async () => {
     const x = await body(
       req,
       z.object({ text: z.string().trim().min(1).max(4000) }).strict(),
+      32_000,
     );
     return Response.json(await understand(x.text));
-  } catch (e) {
-    return failure(e);
-  }
+  });
 }

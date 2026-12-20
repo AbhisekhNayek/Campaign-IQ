@@ -12,18 +12,30 @@ import {
   Layers3,
 } from "lucide-react";
 import Link from "next/link";
-import { demoRequest, demoEvidence } from "@/lib/demo";
-import { allocate } from "@/lib/engine";
-import { evaluate } from "@/lib/evaluator";
-import { money, num } from "@/lib/model";
-const plan = allocate(demoRequest, demoEvidence),
-  audit = evaluate(demoRequest, demoEvidence, plan);
+import { money, num, type Check, type Plan } from "@/lib/model";
 const tabs = [
   { name: "Budget allocation", icon: ChartNoAxesColumnIncreasing },
   { name: "Evidence sources", icon: Database },
   { name: "Verification", icon: ShieldCheck },
 ];
-export default function LandingPreview() {
+export default function LandingPreview({
+  campaignName,
+  budget,
+  currency,
+  plan,
+  report,
+}: {
+  campaignName: string;
+  budget: number;
+  currency: string;
+  plan: Pick<Plan, "allocated" | "expected"> & {
+    allocations: Pick<
+      Plan["allocations"][number],
+      "channel" | "amount" | "refs"
+    >[];
+  };
+  report: { verified: boolean; count: number; checks: Check[] };
+}) {
   const [tab, setTab] = useState(0);
   const refs = new Set(plan.allocations.flatMap((a) => a.refs));
   return (
@@ -59,19 +71,19 @@ export default function LandingPreview() {
           <div className="line-between">
             <div>
               <span className="micro">CAMPAIGN DECISION</span>
-              <h3>{demoRequest.name}</h3>
+              <h3>{campaignName}</h3>
             </div>
             <span className="pill">
               <CircleCheck size={13} />
-              {audit.verified ? "Verified plan" : "Review needed"}
+              {report.verified ? "Verified plan" : "Review needed"}
             </span>
           </div>
           {tab === 0 ? (
             <>
               <div className="preview-stats">
                 {[
-                  ["Requested budget", money(demoRequest.budget, "USD", 0)],
-                  ["Allocated budget", money(plan.allocated, "USD", 0)],
+                  ["Requested budget", money(budget, currency, 0)],
+                  ["Allocated budget", money(plan.allocated, currency, 0)],
                   ["Projected conversions", num(plan.expected, 0)],
                 ].map(([s, v]) => (
                   <div key={s}>
@@ -114,7 +126,7 @@ export default function LandingPreview() {
             </div>
           ) : (
             <div className="sample-list">
-              {audit.checks.slice(0, 4).map((c) => (
+              {report.checks.map((c) => (
                 <div key={c.name}>
                   {c.status === "Passed" ? (
                     <CircleCheck size={16} />
@@ -126,8 +138,8 @@ export default function LandingPreview() {
                 </div>
               ))}
               <small>
-                {audit.checks.length} independent checks · synthetic source
-                warning included
+                {report.count} independent checks · synthetic source warning
+                included
               </small>
             </div>
           )}

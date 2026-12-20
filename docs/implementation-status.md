@@ -9,7 +9,7 @@ Baseline revision: `a243707`. Scope: the existing Next.js application, runtime a
 - [x] P0 — bind restored decisions to the exact evidence fingerprint and keep damaged entries from blocking valid history.
 - [x] P0 — keep asynchronous evaluation reports bound to their execution when the user changes campaigns.
 - [x] P1 — align import review with channel-level requirements, preserve valid comparisons when a sibling scenario is invalid, and distinguish session AI activity from campaign traces.
-- [ ] P1 — review locked dependency advisories and remediate applicable findings.
+- [x] P1 — review locked dependency advisories and remediate applicable findings.
 - [x] P1 — validate the complete request-to-plan flow, including failure stages, using lint, strict TypeScript, Vitest, Playwright and a production build.
 
 ## Baseline inventory
@@ -43,4 +43,14 @@ Lint, strict TypeScript and the production build passed. Vitest passed 118 tests
 - [x] Reset restores the opening case and a fresh execution. The demo holds results in memory and requires no Gemini credentials or workspace history.
 
 Lint, strict TypeScript, the production build, 119 Vitest tests and 16 Playwright tests passed. The Playwright suite exercises all three cases, report downloads, print mode, scenario comparison and tour controls. The browser review covered desktop, tablet and mobile widths and produced a one-page A4 Growth Campaign plan.
+
+## Production-readiness review
+
+- [x] Isolate the public fixture API, enforce access mode and request quotas, and default production to demo mode.
+- [x] Make new device history saves opt-in, reinforce untrusted-input handling and patch the Next.js maintenance release.
+- [x] Defer chart loading, move landing calculations to the server and paginate evidence.
+- [x] Configure automated verification in GitHub Actions.
+- [ ] Validate authenticated ingress, distributed quotas and tenant data isolation before offering a shared private service.
+
+The findings and local verification are in [the quality report](quality-report.md).
 

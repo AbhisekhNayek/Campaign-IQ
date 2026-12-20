@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { body, failure } from "@/lib/http";
+import { guarded } from "@/lib/api-access";
 import { datasetSchema, requestSchema, runSchema } from "@/lib/model";
 import { runScenario } from "@/lib/scenarios";
 
@@ -11,7 +12,7 @@ const batch = z
   .strict();
 
 export async function POST(req: Request) {
-  try {
+  return guarded(req, "workspace", async () => {
     const { scenarios, evidence } = await body(req, batch);
     const results = await Promise.all(
       scenarios.map(async (scenario) => {
@@ -25,11 +26,6 @@ export async function POST(req: Request) {
         }
       }),
     );
-    return Response.json(
-      { scenarios: results },
-      { headers: { "Cache-Control": "no-store" } },
-    );
-  } catch (error) {
-    return failure(error);
-  }
+    return Response.json({ scenarios: results });
+  });
 }

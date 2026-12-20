@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
-import type { RunInput, Trace } from "../lib/model";
+import type { Trace } from "../lib/model";
 import type { TemporalComparison } from "../lib/scenarios";
 
 test("landing demo runs without Gemini and tours, compares, prints and exports a computed plan", async ({
@@ -18,7 +18,7 @@ test("landing demo runs without Gemini and tours, compares, prints and exports a
   });
   await page.goto("/");
   const started = page.waitForResponse((response) =>
-    response.url().endsWith("/api/campaigns/run"),
+    response.url().endsWith("/api/demo"),
   );
   await page.getByRole("link", { name: "Try Live Demo" }).click();
   await expect(
@@ -27,10 +27,10 @@ test("landing demo runs without Gemini and tours, compares, prints and exports a
   const response = await started;
   expect(response.ok()).toBe(true);
   expect(response.headers()["content-type"]).toContain("application/x-ndjson");
-  const input: RunInput = response.request().postDataJSON();
-  expect(input.request.currency).toBe("INR");
-  expect(input.request.budget).toBe(10_000_000);
-  expect(input.evidence.every((row) => row.synthetic)).toBe(true);
+  expect(response.request().postDataJSON()).toEqual({
+    operation: "run",
+    caseId: "growth",
+  });
   const constraints = page.getByRole("region", {
     name: "Channel spending constraints",
   });
@@ -59,7 +59,7 @@ test("landing demo runs without Gemini and tours, compares, prints and exports a
       .innerText(),
   );
   expect(trace.status).toBe("Completed");
-  expect(trace.outputs.allocated).toBe(input.request.budget);
+  expect(trace.outputs.allocated).toBe(10_000_000);
   expect(trace.inputs.verified).toBe(true);
   await next.click();
   await expect(
@@ -100,7 +100,7 @@ test("landing demo runs without Gemini and tours, compares, prints and exports a
     executionId: trace.executionId,
     verified: true,
     fingerprint: trace.fingerprint,
-    request: input.request,
+    request: { currency: "INR", budget: 10_000_000 },
   });
   expect(json.checks).toContainEqual(
     expect.objectContaining({ name: "Budget conservation", status: "Passed" }),
@@ -129,8 +129,10 @@ test("temporal case excludes late reports and reconstructs a different allocatio
   await page.goto("/demo");
   await page.getByRole("button", { name: "Temporal Safety" }).click();
   await expect(page.getByText("Excluded at original cutoff")).toBeVisible();
-  const compared = page.waitForResponse((response) =>
-    response.url().endsWith("/api/campaigns/timeline"),
+  const compared = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/demo") &&
+      response.request().postDataJSON().operation === "timeline",
   );
   await page.getByRole("button", { name: "Compare evidence cutoffs" }).click();
   const timeline: TemporalComparison = await (await compared).json();

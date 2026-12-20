@@ -61,3 +61,9 @@ Other failures use {error:{status,message}}. Status 400 means validation failed,
 
 The API is stateless. Exported plans contain user inputs and selected evidence and should be handled accordingly.
 
+## Access and resource limits
+
+Production serves the synthetic demo by default. `POST /api/demo` accepts an operation and case ID, plus a budget for scenario comparisons or a mutation kind for trials. The server selects the fixture evidence. The public route does not accept supplied campaign requests, private datasets, or model prompts. Fixture baselines are cached in process for comparison and integrity; the live planner streams a fresh execution.
+
+General workspace and Gemini routes require local mode or a private gateway credential. JSON bodies are capped at 2,000,000 bytes, 32,000 bytes for brief interpretation and 4,096 bytes for demo commands. Headers alone cannot increase the enforced stream limit. Body reads have a ten-second deadline, and Gemini provider calls have a twenty-second deadline. Response bodies with campaign data are not HTTP-cacheable. Deployment configuration, quotas and trusted-ingress requirements are documented in [deployment](deployment.md).
+

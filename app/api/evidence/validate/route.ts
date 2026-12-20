@@ -1,11 +1,12 @@
 import { z } from "zod";
-import { body, failure } from "@/lib/http";
+import { body } from "@/lib/http";
+import { guarded } from "@/lib/api-access";
 import { parseImport } from "@/lib/import";
 import { fingerprint } from "@/lib/pipeline";
 import { reviewEvidence } from "@/lib/engine";
 import { requestSchema } from "@/lib/model";
 export async function POST(req: Request) {
-  try {
+  return guarded(req, "workspace", async () => {
     const x = await body(
       req,
       z
@@ -20,9 +21,7 @@ export async function POST(req: Request) {
     return Response.json({
       evidence,
       fingerprint: fingerprint(evidence),
-      review: reviewEvidence(x.request,evidence),
+      review: reviewEvidence(x.request, evidence),
     });
-  } catch (e) {
-    return failure(e);
-  }
+  });
 }

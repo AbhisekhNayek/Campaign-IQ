@@ -8,7 +8,10 @@ export default function Settings() {
     [status, setStatus] = useState("Checking…");
   useEffect(() => {
     fetch("/api/health")
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error("Status unavailable");
+        return r.json();
+      })
       .then((x) =>
         setStatus(x.geminiConfigured ? "Configured on server" : "Unconfigured"),
       )
@@ -76,14 +79,13 @@ export default function Settings() {
             Save synthetic-ledger campaigns on this device
           </label>
           <p className="muted">
-            Imported evidence and associated decisions stay in session memory.
-            Browser history is device-specific and can be cleared by your
-            browser.
+            Device history is opt-in. Saved campaigns can include names, budgets
+            and audience notes. Anyone using this browser profile can read them.
+            Imported evidence and its decisions stay in the current session.
           </p>
           <Button
             variant="outline"
             size="sm"
-            
             onClick={() => {
               if (confirm("Clear all campaign history on this device?"))
                 remove();

@@ -10,6 +10,7 @@ export default defineConfig({
     viewport: { width: 1366, height: 900 },
   },
   webServer: {
+    env: { CAMPAIGNIQ_ACCESS_MODE: "local" },
     command:
       "node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3217",
     url: "http://127.0.0.1:3217",

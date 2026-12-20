@@ -31,7 +31,7 @@ export function PublicTheme() {
         "ciq.preferences.v1",
         JSON.stringify({
           currency: "USD",
-          save: true,
+          save: false,
           ...prefs,
           theme: next ? "dark" : "light",
         }),

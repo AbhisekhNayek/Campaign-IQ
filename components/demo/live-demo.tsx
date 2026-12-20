@@ -138,13 +138,13 @@ function DemoSession({
     const controller = new AbortController();
     async function run() {
       try {
-        const response = await fetch("/api/campaigns/run", {
+        const response = await fetch("/api/demo", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             Accept: "application/x-ndjson",
           },
-          body: JSON.stringify(liveDemoInput(caseId)),
+          body: JSON.stringify({ operation: "run", caseId }),
           signal: controller.signal,
         });
         const completed = await consumeCampaign(response, (event) => {
@@ -393,10 +393,12 @@ function DemoSession({
                     <summary>Inspect original verification checks</summary>
                     <Checks evaluation={result.evaluation} />
                   </details>
-                  <DemoIntegrity result={result} />
+                  <DemoIntegrity caseId={caseId} />
                 </>
               )}
-              {index === 5 && result && <DemoScenario result={result} />}
+              {index === 5 && result && (
+                <DemoScenario caseId={caseId} result={result} />
+              )}
               {index === 6 && result && (
                 <DemoTemporal
                   result={result}

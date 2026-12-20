@@ -1,16 +1,8 @@
 "use client";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import {
   ArrowRight,
   ChartNoAxesCombined,
@@ -19,16 +11,28 @@ import {
   Database,
   Plus,
 } from "lucide-react";
-import { channels, money, num } from "@/lib/model";
+import { channels, money, num, type Campaign } from "@/lib/model";
 import { Button } from "@/components/ui/button";
 import { DataTable, Empty, Heading, Stat } from "./common";
 import { useWorkspace } from "./state";
+const ChannelChart = dynamic(() => import("./channel-chart"), {
+  ssr: false,
+  loading: () => (
+    <div
+      className="chart count-chart"
+      aria-busy="true"
+      style={{ minHeight: 222 }}
+    />
+  ),
+});
 
 export default function Overview() {
   const { history, open, prefs } = useWorkspace();
-  const [unit, setUnit] = useState(
-    history[0]?.request.currency ?? prefs.currency,
+  const [selectedCurrency, setCurrency] = useState<Campaign["currency"] | null>(
+    null,
   );
+  const unit =
+    selectedCurrency ?? history[0]?.request.currency ?? prefs.currency;
   const [channel, setChannel] = useState<string | null>(null);
   const router = useRouter();
   const list = history.filter((r) => r.request.currency === unit);
@@ -71,7 +75,7 @@ export default function Overview() {
             <select
               value={unit}
               onChange={(e) => {
-                setUnit(e.target.value as typeof unit);
+                setCurrency(e.target.value as typeof unit);
                 setChannel(null);
               }}
             >
@@ -183,58 +187,7 @@ export default function Overview() {
               <span className="micro">CAMPAIGN COUNT</span>
             </div>
             {data.length ? (
-              <div className="chart count-chart">
-                <ResponsiveContainer width="100%" height={222}>
-                  <BarChart
-                    data={data}
-                    layout="vertical"
-                    margin={{ left: 4, right: 20, top: 13, bottom: 2 }}
-                    accessibilityLayer
-                  >
-                    <CartesianGrid
-                      horizontal={false}
-                      stroke="var(--line)"
-                      strokeDasharray="3 4"
-                    />
-                    <XAxis
-                      type="number"
-                      allowDecimals={false}
-                      domain={[
-                        0,
-                        Math.max(...data.map((row) => row.campaigns)),
-                      ]}
-                      tickCount={Math.min(6, list.length + 1)}
-                      tick={{ fill: "var(--muted)", fontSize: 11 }}
-                      axisLine={false}
-                      tickLine={false}
-                    />
-                    <YAxis
-                      type="category"
-                      dataKey="name"
-                      width={82}
-                      tick={{ fill: "var(--ink)", fontSize: 11 }}
-                      axisLine={false}
-                      tickLine={false}
-                    />
-                    <Tooltip
-                      cursor={{ fill: "var(--hover)" }}
-                      contentStyle={{
-                        background: "var(--surface)",
-                        border: "1px solid var(--line)",
-                        color: "var(--ink)",
-                      }}
-                      itemStyle={{ color: "var(--ink)" }}
-                    />
-                    <Bar
-                      name="Campaigns"
-                      dataKey="campaigns"
-                      fill="var(--chart-0)"
-                      barSize={15}
-                      isAnimationActive={false}
-                    />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
+              <ChannelChart data={data} count={list.length} />
             ) : (
               <Empty
                 title="No channels to compare"

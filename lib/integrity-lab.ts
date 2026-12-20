@@ -32,7 +32,10 @@ export const labCases = [
 ] as const;
 
 export type LabCase = (typeof labCases)[number]["id"];
-export function makeTrial(original: Result, kind: LabCase) {
+export function makeTrial(
+  original: Pick<Result, "plan" | "evidence" | "request">,
+  kind: LabCase,
+) {
   const plan = structuredClone(original.plan),
     evidence = structuredClone(original.evidence);
   const line =

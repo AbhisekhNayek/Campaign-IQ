@@ -1,5 +1,6 @@
 "use client";
 import { Campaign, channels, objectives } from "@/lib/model";
+import { utcFieldInstant, utcFieldValue } from "@/lib/instant";
 import { Field } from "./common";
 export function CampaignForm({
   value: r,
@@ -96,15 +97,11 @@ export function CampaignForm({
               <input
                 required
                 type="datetime-local"
-                step="1"
-                value={
-                  r.asOf ? new Date(r.asOf).toISOString().slice(0, 19) : ""
-                }
+                step=".001"
+                value={utcFieldValue(r.asOf)}
                 onChange={(e) =>
                   patch({
-                    asOf: e.target.value
-                      ? new Date(e.target.value + "Z").toISOString()
-                      : "",
+                    asOf: utcFieldInstant(e.target.value) ?? "",
                   })
                 }
               />

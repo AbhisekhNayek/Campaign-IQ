@@ -3,6 +3,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useRef,
   useState,
   Dispatch,
   SetStateAction,
@@ -14,13 +15,16 @@ import { demoEvidence, demoRequest } from "@/lib/demo";
 import type { AICall, RunStatus } from "@/lib/execution-observability";
 export type { AICall } from "@/lib/execution-observability";
 import { historyEntries, restoreHistory, storedCampaign } from "@/lib/history";
+import { canonicalEvidence } from "@/lib/fingerprint";
 const prefsSchema = z.object({
   theme: z.enum(["light", "dark", "system"]),
   currency,
   save: z.boolean(),
+  historyConsent: z.literal(true).optional(),
 });
 type Prefs = z.infer<typeof prefsSchema>;
-const defaults: Prefs = { theme: "light", currency: "USD", save: true };
+const defaults: Prefs = { theme: "light", currency: "USD", save: false };
+const syntheticSnapshot = canonicalEvidence(demoEvidence);
 const histKey = "ciq.history.v1",
   prefsKey = "ciq.preferences.v1";
 type Setter<T> = Dispatch<SetStateAction<T>>;
@@ -42,6 +46,8 @@ type State = {
   notice: string;
   runStatus: RunStatus;
   setRunStatus: Setter<RunStatus>;
+  startRun: () => boolean;
+  endRun: () => void;
   aiCalls: AICall[];
   recordAiCall: (call: AICall) => void;
   draftAssistance: AICall | null;
@@ -58,6 +64,7 @@ export function Provider({ children }: { children: ReactNode }) {
     [trace, setTrace] = useState<Trace[]>([]),
     [notice, setNotice] = useState("");
   const [runStatus, setRunStatus] = useState<RunStatus>({ phase: "idle" });
+  const activeRun = useRef(false);
   const [aiCalls, setAiCalls] = useState<AICall[]>([]);
   const [draftAssistance, setDraftAssistance] = useState<AICall | null>(null);
   function recordAiCall(call: AICall) {
@@ -72,7 +79,7 @@ export function Provider({ children }: { children: ReactNode }) {
       const raw = localStorage.getItem(prefsKey);
       if (raw) {
         const p = prefsSchema.parse(JSON.parse(raw));
-        setPrefs(p);
+        setPrefs({ ...p, save: p.save && p.historyConsent === true });
         setDraft((r) => ({ ...r, currency: p.currency }));
       }
     } catch {
@@ -149,8 +156,7 @@ export function Provider({ children }: { children: ReactNode }) {
       ...r,
       evidence:
         evidence === demoEvidence &&
-        JSON.stringify(r.evidence.map((e) => e.id)) ===
-          JSON.stringify(demoEvidence.map((e) => e.id))
+        canonicalEvidence(r.evidence) === syntheticSnapshot
           ? demoEvidence
           : r.evidence,
     };
@@ -198,7 +204,12 @@ export function Provider({ children }: { children: ReactNode }) {
         save,
         remove,
         prefs,
-        configure: (v) => setPrefs((p) => ({ ...p, ...v })),
+        configure: (v) =>
+          setPrefs((p) => ({
+            ...p,
+            ...v,
+            ...(v.save === true ? { historyConsent: true as const } : {}),
+          })),
         evidence,
         setEvidence,
         draft,
@@ -208,6 +219,14 @@ export function Provider({ children }: { children: ReactNode }) {
         notice,
         runStatus,
         setRunStatus,
+        startRun: () => {
+          if (activeRun.current) return false;
+          activeRun.current = true;
+          return true;
+        },
+        endRun: () => {
+          activeRun.current = false;
+        },
         aiCalls,
         recordAiCall,
         draftAssistance,

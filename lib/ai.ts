@@ -73,7 +73,9 @@ async function generate<T extends z.ZodTypeAny>(
       cachedInputTokens: res.usageMetadata?.cachedContentTokenCount ?? null,
       totalTokens: res.usageMetadata?.totalTokenCount ?? null,
     };
-    const result = schema.parse(JSON.parse(res.text || ""));
+    const output = res.text ?? "";
+    if (output.length > 64_000) throw new Error("Provider response too large");
+    const result = schema.parse(JSON.parse(output));
     return { result, call: receipt("Completed", null) };
   } catch {
     const message = abort.signal.aborted
@@ -92,7 +94,7 @@ export async function understand(text: string) {
   const response = await generate(
     "Brief interpretation",
     "Extract only explicit campaign fields. Optional name, objective (Conversions, Clicks, Revenue), currency (USD, EUR, GBP, INR), audience, start/end (YYYY-MM-DD) and asOf (zoned ISO timestamp). For budget, maxCPA, minROAS and rules[].min/max COPY the exact numeric text from the brief as a JSON string, including separators, decimals and any scale suffix (k, m, thousand, million, lakh, crore). Exclude currency symbols. Never calculate or convert units. Omit ambiguous or missing fields. Each rule names channel (Paid search, Paid social, Display, Email, Video) and optional min/max. Required notes string lists missing or ambiguous details.",
-    [{ text }],
+    [{ text: JSON.stringify({ brief: text }) }],
     quotedInterpretation,
   );
   try {

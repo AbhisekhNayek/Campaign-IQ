@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Image as ImageIcon, ScanEye } from "lucide-react";
 import {
   creativeDimensions,
@@ -35,11 +35,14 @@ export function Creative() {
     [b, setB] = useState<File | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const reviewing = useRef(false);
   const [review, setReview] = useState<{
     result: CreativeReview;
     call: AICall;
   } | null>(null);
   async function run() {
+    if (reviewing.current) return;
+    reviewing.current = true;
     setBusy(true);
     setReview(null);
     setError("");
@@ -63,6 +66,7 @@ export function Creative() {
     } catch (error) {
       setError(errText(error));
     } finally {
+      reviewing.current = false;
       setBusy(false);
     }
   }

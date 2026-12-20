@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:3000. Launch the workspace, open Campaign Studio and run the prefilled acquisition plan. The example uses synthetic USD observations with a June 30, 2026 decision cutoff. Overview starts empty until you execute a decision. Explore the interactive sample on the landing page without creating a campaign.
+Open http://localhost:3000. Choose **Try Live Demo** for the guided synthetic cases or open Campaign Studio for the editable workspace. The workspace starts with synthetic USD evidence and a June 30, 2026 cutoff. Overview fills after the first decision.
 
 To enable Gemini in PowerShell, run `Copy-Item .env.example .env.local`, set `GEMINI_API_KEY` in the new file and restart Next.js. `GEMINI_MODEL` selects an SDK-compatible text/image model. The key stays on the server. Leave it empty for fully deterministic structured execution. An interpreted brief is an editable draft. Review retained defaults and inferred fields before running it.
 
@@ -28,6 +28,8 @@ Set `CAMPAIGNIQ_GITHUB_URL` to the repository’s HTTPS GitHub URL before buildi
 | Evidence Explorer | Search records, inspect provenance, import JSON/CSV and analyze creative or A/B observations |
 | Agent Workflow | Inspect the eight-stage pipeline, assistance branch and monitoring events |
 | Independent Evaluator | Recompute checks and export expected and actual values |
+| Temporal Time Machine | Compare eligibility, allocations and verification across two cutoffs |
+| Decision Integrity Lab | Verify deliberate alterations to a temporary copy of a plan |
 | Settings | Theme, default currency, integration configuration status and local history preferences |
 
 Press `Ctrl+K` or `⌘K` to search workspace pages and actions. In the desktop workspace, `Ctrl+Shift+B` or `⌘⇧B` toggles the sidebar.
@@ -39,7 +41,7 @@ Export full plans, allocations, verification reports and traces from the result 
 ```text
 app/                   App Router pages, layout, theme and styles
   api/                 Stateless JSON and NDJSON route handlers
-  workspace/           Eight workspace page entries
+  workspace/           Workspace page entries
 components/            Public preview, engine figure and identity
   ui/                  shadcn-style Radix/CVA Button
   workspace/           Forms, charts, workflow, verification and local state
@@ -64,11 +66,11 @@ Playwright starts the production build on loopback port 3217. Close any existing
 
 ## Deployment
 
-Build with `npm ci` and `npm run build`. Start the Node.js server with `npm start`. Configure server environment variables in the deployment environment before serving requests. Read the access controls and data-handling prerequisites before exposing the application to multiple users. [Deployment guide](docs/deployment.md)
+Build with `npm ci` and `npm run build`. `npm start` defaults to the public synthetic demo. A local production workspace requires `CAMPAIGNIQ_ACCESS_MODE=local` and a loopback bind. An authenticated gateway can enable the private workspace. [Deployment guide](docs/deployment.md)
 
 ## Data and model boundaries
 
-Versioned localStorage retains campaign configurations and decisions using the bundled synthetic dataset. Browser history is device-specific and is not a production multi-user database. Imported datasets and their decisions live in memory for the open workspace session. Switching away from the workspace or reloading clears them. The app never persists uploaded customer evidence or API credentials to localStorage.
+Opt-in browser history can retain campaign configurations and decisions using the bundled synthetic dataset. It is specific to the browser profile and is stored without application-level encryption. Imported datasets and their decisions live in workspace session memory. Switching away from the workspace or reloading clears them.
 
 The model assumes a constant historical outcome rate within user-entered bounds. Forecasts describe that assumption and do not establish causality, lift or statistical confidence. Only the supplied currency is used. No foreign-exchange conversion takes place.
 

@@ -13,7 +13,18 @@ test("public preview, campaign run, verification, exports and device history", a
   await expect(page.getByText(/12 cited records/)).toBeVisible();
   await page.getByRole("link", { name: "Launch workspace" }).first().click();
   await expect(page.getByText("Your first decision starts here")).toBeVisible();
-  await page.getByRole("link", { name: "New campaign" }).click();
+  await expect(
+    page.getByRole("link", { name: "New campaign" }),
+  ).toHaveAttribute("href", "/workspace/studio");
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await page
+    .getByRole("checkbox", {
+      name: "Save synthetic-ledger campaigns on this device",
+    })
+    .check();
+  await page
+    .getByRole("link", { name: "Campaign Studio", exact: true })
+    .click();
   await page.getByLabel("Campaign name").fill("Browser allocation test");
   await page.getByRole("button", { name: "Run campaign" }).click();
   await expect(page.getByText("Verified plan", { exact: true })).toBeVisible();

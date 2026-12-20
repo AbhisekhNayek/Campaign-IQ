@@ -12,10 +12,11 @@ import {
 import { Checks } from "@/components/workspace/result";
 import { PlanComparison } from "@/components/workspace/comparison";
 import { download, errText, post } from "@/lib/client";
-import { labCases, makeTrial, type LabCase } from "@/lib/integrity-lab";
-import { demoChannels, demoLaterCutoff } from "@/lib/live-demo";
+import { labCases, type LabCase } from "@/lib/integrity-lab";
+import { demoChannels, demoLaterCutoff, type DemoCase } from "@/lib/live-demo";
 import { money, num, type Evaluation, type Result } from "@/lib/model";
-import type { ScenarioRun, TemporalComparison } from "@/lib/scenarios";
+import type { TemporalComparison } from "@/lib/scenarios";
+import type { ComparablePlan } from "@/lib/plan-comparison";
 
 function demoMoney(minor: number) {
   return money(minor, "INR", minor % 100 === 0 ? 0 : 2);
@@ -183,7 +184,7 @@ export function DemoPrintout({ result }: { result: Result }) {
   );
 }
 
-export function DemoIntegrity({ result }: { result: Result }) {
+export function DemoIntegrity({ caseId }: { caseId: DemoCase }) {
   const [kind, setKind] = useState<LabCase>("budget");
   const [trial, setTrial] = useState<{
     evaluation: Evaluation;
@@ -196,11 +197,13 @@ export function DemoIntegrity({ result }: { result: Result }) {
     setTrial(null);
     setBusy(true);
     try {
-      const { input, description } = makeTrial(result, kind);
-      setTrial({
-        description,
-        evaluation: await post<Evaluation>("evaluate", input),
-      });
+      setTrial(
+        await post<{ evaluation: Evaluation; description: string }>("demo", {
+          operation: "trial",
+          caseId,
+          kind,
+        }),
+      );
     } catch (cause) {
       setError(errText(cause));
     } finally {
@@ -263,9 +266,17 @@ export function DemoIntegrity({ result }: { result: Result }) {
   );
 }
 
-export function DemoScenario({ result }: { result: Result }) {
+export function DemoScenario({
+  caseId,
+  result,
+}: {
+  caseId: DemoCase;
+  result: Result;
+}) {
   const [budget, setBudget] = useState("75000");
-  const [comparison, setComparison] = useState<[Result, Result] | null>(null);
+  const [comparison, setComparison] = useState<
+    [ComparablePlan, ComparablePlan] | null
+  >(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function compare() {
@@ -275,12 +286,12 @@ export function DemoScenario({ result }: { result: Result }) {
     try {
       const {
         scenarios: [baseline, changed],
-      } = await post<{ scenarios: ScenarioRun[] }>("campaigns/simulate", {
-        scenarios: [
-          result.request,
-          { ...result.request, budget: Number(budget) * 100 },
-        ],
-        evidence: result.evidence,
+      } = await post<{
+        scenarios: { result?: ComparablePlan; error?: { message: string } }[];
+      }>("demo", {
+        operation: "scenario",
+        caseId,
+        budget: Number(budget) * 100,
       });
       if (!baseline.result || !changed.result)
         throw new Error(
@@ -365,10 +376,9 @@ export function DemoTemporal({
     setError("");
     try {
       setComparison(
-        await post<TemporalComparison>("campaigns/timeline", {
-          request: result.request,
-          evidence: result.evidence,
-          cutoffs: [result.request.asOf, demoLaterCutoff],
+        await post<TemporalComparison>("demo", {
+          operation: "timeline",
+          caseId: "temporal",
         }),
       );
     } catch (cause) {

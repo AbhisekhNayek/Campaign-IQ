@@ -10,7 +10,8 @@ import { DataTable, Empty, Heading } from "./common";
 import { useWorkspace } from "./state";
 import { demoEvidence } from "@/lib/demo";
 export default function History() {
-  const { history, open, remove, setDraft, setEvidence } = useWorkspace(),
+  const { history, open, remove, setDraft, setEvidence, setDraftAssistance } =
+      useWorkspace(),
     router = useRouter(),
     notify = useToast(),
     [q, setQ] = useState(""),
@@ -123,6 +124,7 @@ export default function History() {
                               name: r.request.name.slice(0, 93) + " (copy)",
                             });
                             setEvidence(r.evidence);
+                            setDraftAssistance(null);
                             notify("Campaign copied to a draft");
                             router.push("/workspace/studio");
                           }}

@@ -12,9 +12,12 @@ export function Importer() {
   const { draft, evidence, setEvidence } = useWorkspace(),
     notify = useToast(),
     input = useRef<HTMLInputElement>(null),
+    importing = useRef(false),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   async function load(file: File) {
+    if (importing.current) return;
+    importing.current = true;
     setBusy(true);
     setError("");
     try {
@@ -32,6 +35,7 @@ export function Importer() {
     } catch (e) {
       setError(errText(e));
     } finally {
+      importing.current = false;
       setBusy(false);
     }
   }
@@ -40,6 +44,7 @@ export function Importer() {
       <div className="toolbar">
         <select
           aria-label="Evidence dataset"
+          disabled={busy}
           value={evidence === demoEvidence ? "demo" : "import"}
           onChange={(e) => {
             if (e.target.value === "demo") setEvidence(demoEvidence);
@@ -69,6 +74,7 @@ export function Importer() {
           className="sr-only"
           tabIndex={-1}
           type="file"
+          disabled={busy}
           accept=".json,.csv"
           onChange={(e) => {
             const f = e.target.files?.[0];

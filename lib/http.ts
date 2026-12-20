@@ -6,6 +6,7 @@ export class HttpError extends Error {
     public status: number,
     message: string,
     public call?: AICall,
+    public headers?: HeadersInit,
   ) {
     super(message);
   }
@@ -13,31 +14,46 @@ export class HttpError extends Error {
 export async function body<T extends z.ZodTypeAny>(
   req: Request,
   schema: T,
+  limit = 2_000_000,
 ): Promise<z.infer<T>> {
   if (
-    req.headers.get("content-type")?.split(";")[0].trim() !== "application/json"
+    req.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !==
+    "application/json"
   )
     throw new HttpError(415, "Send application/json");
-  const limit = 2_000_000;
-  if (Number(req.headers.get("content-length")) > limit)
-    throw new HttpError(413, "Request exceeds 2 MB");
+  const tooLarge = () =>
+    new HttpError(413, "Request exceeds " + limit + " bytes");
+  if (Number(req.headers.get("content-length")) > limit) throw tooLarge();
   const reader = req.body?.getReader();
   if (!reader) throw new HttpError(400, "Missing body");
   const chunks: Uint8Array[] = [];
   let bytes = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    bytes += value.byteLength;
-    if (bytes > limit) {
-      await reader.cancel();
-      throw new HttpError(413, "Request exceeds 2 MB");
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    void reader.cancel().catch(() => {});
+  }, 10_000);
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (timedOut) throw new HttpError(408, "Request body timed out");
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > limit) {
+        void reader.cancel().catch(() => {});
+        throw tooLarge();
+      }
+      chunks.push(value);
     }
-    chunks.push(value);
+  } finally {
+    clearTimeout(timer);
+    reader.releaseLock();
   }
   let data: unknown;
   try {
-    data = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    data = JSON.parse(
+      new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)),
+    );
   } catch {
     throw new HttpError(400, "Malformed JSON");
   }
@@ -61,11 +77,13 @@ export function failure(e: unknown) {
       : e instanceof HttpError || e instanceof DomainError
         ? e.message
         : "Request could not be completed";
+  const headers = new Headers(e instanceof HttpError ? e.headers : undefined);
+  headers.set("Cache-Control", "private, no-store");
   return Response.json(
     {
       error: { status, message },
       ...(e instanceof HttpError && e.call ? { call: e.call } : {}),
     },
-    { status, headers: { "Cache-Control": "no-store" } },
+    { status, headers },
   );
 }

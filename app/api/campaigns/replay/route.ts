@@ -1,4 +1,5 @@
-import { body, failure } from "@/lib/http";
+import { body } from "@/lib/http";
+import { guarded } from "@/lib/api-access";
 import { z } from "zod";
 import { runSchema, planSchema } from "@/lib/model";
 import { runCampaign } from "@/lib/pipeline";
@@ -6,7 +7,7 @@ import { decisionFingerprintSchema } from "@/lib/reproducibility";
 import { compareReplay } from "@/lib/decision-fingerprint";
 
 export async function POST(req: Request) {
-  try {
+  return guarded(req, "workspace", async () => {
     const { baseline, originalOutput, ...input } = await body(
       req,
       runSchema.extend({
@@ -19,9 +20,6 @@ export async function POST(req: Request) {
     const result = await runCampaign(input);
     return Response.json(
       compareReplay(baseline, result.reproducibility, originalOutput),
-      { headers: { "Cache-Control": "no-store" } },
     );
-  } catch (error) {
-    return failure(error);
-  }
+  });
 }

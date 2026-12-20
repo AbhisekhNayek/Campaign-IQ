@@ -16,6 +16,9 @@ import EngineFigure from "@/components/engine-figure";
 import LandingPreview from "@/components/landing-preview";
 import { Button } from "@/components/ui/button";
 import { PublicTheme } from "@/components/public-theme";
+import { demoEvidence, demoRequest } from "@/lib/demo";
+import { allocate } from "@/lib/engine";
+import { evaluate } from "@/lib/evaluator";
 
 const capabilities = [
   {
@@ -54,6 +57,8 @@ function repositoryUrl() {
 
 export default function Home() {
   const repository = repositoryUrl();
+  const plan = allocate(demoRequest, demoEvidence);
+  const evaluation = evaluate(demoRequest, demoEvidence, plan);
   return (
     <div className="landing">
       <header className="public-nav">
@@ -125,7 +130,23 @@ export default function Home() {
               Run this example <ArrowUpRight size={15} />
             </Link>
           </div>
-          <LandingPreview />
+          <LandingPreview
+            campaignName={demoRequest.name}
+            budget={demoRequest.budget}
+            currency={demoRequest.currency}
+            plan={{
+              allocated: plan.allocated,
+              expected: plan.expected,
+              allocations: plan.allocations.map(
+                ({ channel, amount, refs }) => ({ channel, amount, refs }),
+              ),
+            }}
+            report={{
+              verified: evaluation.verified,
+              count: evaluation.checks.length,
+              checks: evaluation.checks.slice(0, 4),
+            }}
+          />
         </section>
 
         <section id="platform" className="site-width info-section">

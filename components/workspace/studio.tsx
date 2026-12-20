@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Database, Play, Settings2, Sparkles } from "lucide-react";
 import { z } from "zod";
@@ -27,6 +27,8 @@ export default function Studio() {
       setTrace,
       runStatus,
       setRunStatus,
+      startRun,
+      endRun,
       recordAiCall,
       draftAssistance,
       setDraftAssistance,
@@ -38,7 +40,10 @@ export default function Studio() {
     [error, setError] = useState(""),
     [busy, setBusy] = useState(""),
     [show, setShow] = useState(!!active && active.request.name === draft.name);
+  const interpreting = useRef(false);
   async function interpret() {
+    if (interpreting.current) return;
+    interpreting.current = true;
     setBusy("understand");
     setError("");
     try {
@@ -59,11 +64,12 @@ export default function Studio() {
     } catch (e) {
       setError(errText(e));
     } finally {
+      interpreting.current = false;
       setBusy("");
     }
   }
   async function run() {
-    if (runStatus.phase === "running") return;
+    if (interpreting.current || !startRun()) return;
     setError("");
     setRunStatus({ phase: "running" });
     setBusy("run");
@@ -108,6 +114,7 @@ export default function Studio() {
       setError(message);
       setRunStatus({ phase: "failed", error: message });
     } finally {
+      endRun();
       setBusy("");
     }
   }

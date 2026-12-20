@@ -17,7 +17,7 @@ export const aiCallSchema = z.object({
   estimate: z
     .object({
       usd: z.number().nonnegative(),
-      source: z.string().url(),
+      source: z.url({ protocol: /^https$/ }),
     })
     .nullable()
     .optional(),

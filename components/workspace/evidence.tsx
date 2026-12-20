@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { Download, ScanEye, X } from "lucide-react";
 import { Evidence, money } from "@/lib/model";
 import { browserFingerprint } from "@/lib/fingerprint";
@@ -11,12 +11,15 @@ import { Importer } from "./importer";
 import { useWorkspace } from "./state";
 import { Creative } from "./creative";
 import { Heading, DataTable } from "./common";
+import { utcFieldInstant, utcFieldValue } from "@/lib/instant";
+const pageSize = 50;
 export default function Explorer() {
   const { evidence, draft, setDraft } = useWorkspace(),
     [q, setQ] = useState(""),
     [filter, setFilter] = useState("All records"),
     [fp, setFp] = useState(""),
     [selected, setSelected] = useState<Evidence | null>(null),
+    [page, setPage] = useState(0),
     dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     let live = true;
@@ -32,17 +35,25 @@ export default function Explorer() {
       live = false;
     };
   }, [evidence]);
-  const reasons = new Map(
-    reviewEvidence(draft, evidence).map((row) => [row.id, row.reason]),
+  const reasons = useMemo(
+    () =>
+      new Map(
+        reviewEvidence(draft, evidence).map((row) => [row.id, row.reason]),
+      ),
+    [draft, evidence],
   );
+  const query = useDeferredValue(q).trim().toLowerCase();
   const reason = (e: Evidence) => reasons.get(e.id) ?? null;
   const list = evidence.filter(
     (e) =>
       (e.id + " " + e.source + " " + e.channel + " " + e.kind)
         .toLowerCase()
-        .includes(q.toLowerCase()) &&
+        .includes(query) &&
       (filter === "All records" || (filter === "Eligible") === !reason(e)),
   );
+  const lastPage = Math.max(0, Math.ceil(list.length / pageSize) - 1);
+  const visiblePage = Math.min(lastPage, page);
+  const offset = visiblePage * pageSize;
   return (
     <>
       <Heading
@@ -79,12 +90,18 @@ export default function Explorer() {
           aria-label="Search evidence"
           placeholder="Search sources, channels or IDs…"
           value={q}
-          onChange={(e) => setQ(e.target.value)}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setPage(0);
+          }}
         />
         <select
           aria-label="Eligibility filter"
           value={filter}
-          onChange={(e) => setFilter(e.target.value)}
+          onChange={(e) => {
+            setFilter(e.target.value);
+            setPage(0);
+          }}
         >
           {["All records", "Eligible", "Excluded"].map((s) => (
             <option key={s}>{s}</option>
@@ -94,16 +111,11 @@ export default function Explorer() {
           Decision cutoff (UTC){" "}
           <input
             type="datetime-local"
-            step="1"
-            value={
-              draft.asOf ? new Date(draft.asOf).toISOString().slice(0, 19) : ""
-            }
+            step=".001"
+            value={utcFieldValue(draft.asOf)}
             onChange={(e) => {
-              if (e.target.value)
-                setDraft((r) => ({
-                  ...r,
-                  asOf: new Date(e.target.value + "Z").toISOString(),
-                }));
+              const asOf = utcFieldInstant(e.target.value);
+              if (asOf) setDraft((r) => ({ ...r, asOf }));
             }}
           />
         </label>
@@ -122,7 +134,7 @@ export default function Explorer() {
               </tr>
             </thead>
             <tbody>
-              {list.map((e) => (
+              {list.slice(offset, offset + pageSize).map((e) => (
                 <tr key={e.id}>
                   <td>
                     {e.source}
@@ -152,6 +164,37 @@ export default function Explorer() {
             </tbody>
           </table>
         </DataTable>
+        {lastPage > 0 && (
+          <div
+            className="panel-pad line-between"
+            aria-label="Evidence pagination"
+          >
+            <span role="status">
+              {offset + 1}–{Math.min(offset + pageSize, list.length)} of{" "}
+              {list.length} records
+            </span>
+            <div className="actions">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={visiblePage === 0}
+                onClick={() => setPage(visiblePage - 1)}
+              >
+                Previous records
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={visiblePage === lastPage}
+                onClick={() => setPage(visiblePage + 1)}
+              >
+                Next records
+              </Button>
+            </div>
+          </div>
+        )}
         {!list.length && (
           <p className="panel-pad muted">
             No records match the current filters.
