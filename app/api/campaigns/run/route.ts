@@ -7,12 +7,14 @@ export async function POST(req: Request) {
     const input = await body(req, runSchema);
     if (!req.headers.get("accept")?.includes("application/x-ndjson"))
       return Response.json(await runCampaign(input));
+    const encoder = new TextEncoder();
+    let cancelled = false;
     const stream = new ReadableStream({
       async start(controller) {
-        const send = (data: ExecutionEvent) =>
-          controller.enqueue(
-            new TextEncoder().encode(JSON.stringify(data) + "\n"),
-          );
+        const send = (data: ExecutionEvent) => {
+          if (!cancelled)
+            controller.enqueue(encoder.encode(JSON.stringify(data) + "\n"));
+        };
         try {
           const result = await runCampaign(input, (trace) =>
             send({ type: "stage", trace }),
@@ -21,7 +23,10 @@ export async function POST(req: Request) {
         } catch (e) {
           send({ type: "error", ...(await failure(e).json()) });
         }
-        controller.close();
+        if (!cancelled) controller.close();
+      },
+      cancel() {
+        cancelled = true;
       },
     });
     return new Response(stream, {

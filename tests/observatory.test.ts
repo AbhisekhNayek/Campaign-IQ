@@ -91,6 +91,15 @@ describe("campaign execution events", () => {
       skipped: 3,
     });
   });
+  it("allows an abandoned stream to close while a replacement run completes", async () => {
+    const response = await run();
+    const reader = response.body!.getReader();
+    expect((await reader.read()).done).toBe(false);
+    await reader.cancel();
+    expect((await reader.read()).done).toBe(true);
+    const replacement = await consumeCampaign(await run(), () => {});
+    expect(replacement.evaluation.verified).toBe(true);
+  });
   it("decodes split NDJSON records and accepts a complete terminal record without trailing newline", async () => {
     const response = await run();
     const source = (await response.text()).trimEnd();

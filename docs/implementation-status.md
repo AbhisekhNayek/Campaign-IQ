@@ -35,3 +35,12 @@ Baseline revision: `a243707`. Scope: the existing Next.js application, runtime a
 
 Lint, strict TypeScript and the production build passed. Vitest passed 118 tests and Playwright passed 13 tests against the production build. Browser review covered the observatory at desktop, tablet and mobile widths, including the minimap and fullscreen view.
 
+## Live demo
+
+- [x] Open **Try Live Demo** on the landing page to run the ₹100,000 Growth Campaign. Follow the seven-step tour, or jump straight to allocation and try another budget.
+- [x] Select **Temporal Safety** and compare the original and later cutoffs to see when two delayed reports can enter the plan.
+- [x] Select **Decision Integrity** and evaluate a modified copy. Print the original plan or download its independent verification report.
+- [x] Reset restores the opening case and a fresh execution. The demo holds results in memory and requires no Gemini credentials or workspace history.
+
+Lint, strict TypeScript, the production build, 119 Vitest tests and 16 Playwright tests passed. The Playwright suite exercises all three cases, report downloads, print mode, scenario comparison and tour controls. The browser review covered desktop, tablet and mobile widths and produced a one-page A4 Growth Campaign plan.
+

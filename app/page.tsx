@@ -1,6 +1,5 @@
 import Link from "next/link";
 import {
-  ArrowDown,
   ArrowRight,
   ArrowUpRight,
   AudioLines,
@@ -100,14 +99,12 @@ export default function Home() {
               </p>
               <div className="cta-row">
                 <Button asChild>
-                  <Link href="/workspace">
-                    Launch workspace <ArrowRight size={16} />
+                  <Link href="/demo">
+                    Try Live Demo <ArrowRight size={16} />
                   </Link>
                 </Button>
                 <Button asChild variant="outline">
-                  <a href="#preview">
-                    Explore demo <ArrowDown size={15} />
-                  </a>
+                  <Link href="/workspace">Launch workspace</Link>
                 </Button>
               </div>
             </div>
