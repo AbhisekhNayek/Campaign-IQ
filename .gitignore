@@ -9,4 +9,6 @@ playwright-report/
 next-env.d.ts
 debug.log
 npm-debug.log*
+# Local Codex transcripts and export archives
+/codex-evidence/
 
